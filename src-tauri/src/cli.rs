@@ -48,7 +48,7 @@ fn test(files: &[String], llama_dir: &Path, device: &Option<String>, use_llm: bo
     let stt_load_ms = started.elapsed().as_millis();
 
     let started = Instant::now();
-    let llm = if use_llm { Some(Llm::start(llama_dir)?) } else { None };
+    let mut llm = if use_llm { Some(Llm::start(llama_dir)?) } else { None };
     let llm_start_ms = started.elapsed().as_millis();
 
     let mut clips = vec![];
@@ -56,9 +56,9 @@ fn test(files: &[String], llama_dir: &Path, device: &Option<String>, use_llm: bo
         // Anything that is not an audio file is used as a typed transcript, which skips the speech model.
         let output = if Path::new(file).is_file() {
             let samples = audio::read_file(Path::new(file))?;
-            pipeline::run(&mut stt, llm.as_ref(), &settings, &samples, |_, _| Ok(()))?
+            pipeline::run(&mut stt, llm.as_mut(), &settings, &samples, |_, _| Ok(()))?
         } else {
-            Some(pipeline::polish(llm.as_ref(), &settings, file, |_| Ok(()))?)
+            Some(pipeline::polish(llm.as_mut(), &settings, file, |_| Ok(()))?)
         };
         clips.push(json!({ "file": file, "result": output }));
     }

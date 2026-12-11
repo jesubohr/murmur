@@ -41,7 +41,7 @@ You can also get text from a recording, such as a meeting or a voice memo.
 1. Open Settings and go to **Transcribe**.
 2. Choose if Murmur cleans up the text. Turn off **Clean up with AI** to keep the exact words from the speech recognition.
 3. Click **Choose audio file**, or drop a file on the window. Murmur reads MP3, WAV, M4A, AAC, MP4, FLAC, and OGG (Vorbis) files. This only selects the file. Click **Change** or drop another file to select a different one.
-4. Click **Transcribe**. To stop, click **Cancel**. Murmur stops after a few seconds and keeps the file selected.
+4. Click **Transcribe**. To stop, click **Cancel**. Murmur stops after the current speech recognition or cleanup request finishes and keeps the file selected.
 5. When Murmur is done, copy the text or save it as a `.txt` file. A short message confirms the copy or the save. The result is also in the History. The file stays selected, so you can click **Transcribe** again, for example with **Clean up with AI** turned off.
 
 Murmur splits long files into parts, so a long recording can take some minutes. While Murmur transcribes a file, the hotkey does not record.
@@ -72,7 +72,7 @@ When you speak, you say "um", repeat words, and change your mind. Murmur fixes t
 - Spanish stays Spanish.
 - It cleans up questions and commands without answering them.
 
-If the result is only one or two words, or if the cleanup fails, you get the raw transcript. The raw transcript is the text exactly as the speech recognition wrote it.
+If cleanup fails, you get the raw transcript. The raw transcript is the text exactly as the speech recognition wrote it.
 
 ## Settings ⚙️
 
@@ -145,7 +145,7 @@ murmur.exe --bench clip.wav [--out result.json]     # encoder on CPU and on the 
 ## Design notes
 
 - **STT**: `ort` 2.0.0-rc.12 with the DirectML provider on the DXGI adapter with the most dedicated memory (the RX 6600). The mel preprocessor and the small decoder run on the CPU. DirectML recompiles the encoder for every new input length and keeps only one compiled shape, so on the GPU the encoder always gets 1024 frames (padded), and longer audio is split at the quietest point into chunks of at most 9.5 s. On the CPU, audio longer than 60 s is split the same way. Audio files are decoded with `symphonia`. The cleanup gets long transcripts in parts of at most 1200 characters, because the LLM context is 4096 tokens.
-- **LLM**: `llama-server.exe` on `127.0.0.1:8178`, `-ngl 99 -c 4096 -np 1`, device chosen by matching the DXGI adapter name against `--list-devices`. It runs without a console window inside a Windows Job Object with `KILL_ON_JOB_CLOSE`, so it never survives Murmur, even after a crash.
+- **LLM**: `llama-server.exe` on an available local port, `-ngl 99 -c 4096 -np 1`, device chosen by matching the DXGI adapter name against `--list-devices`. It runs without a console window inside a Windows Job Object with `KILL_ON_JOB_CLOSE`, so it never survives Murmur, even after a crash.
 - **Start**: `main` starts the logger first. When the models exist and no other Murmur runs (named mutex), the models load before Tauri builds its windows. The Settings window is created when it is first opened. The saved encoder graph and the saved LLM prompt (llama-server `--slot-save-path`) make later starts faster.
 - **Threads**: the hotkey handler only sends messages. One worker thread owns the recording state machine; STT and LLM run on separate threads.
 
@@ -168,7 +168,7 @@ Commands (call with `window.__TAURI__.core.invoke`, arguments in camelCase):
 - `pick_audio_file() -> string|null` (native file dialog, audio files only)
 - `save_text_file({ name, text }) -> string|null` (native Save dialog; returns the saved file name, or null when cancelled)
 - `transcribe_file({ path, cleanup }) -> HistoryEntry` (`cleanup` applies to this file only; error string when the file has no speech or cannot be read; rejects with `"Cancelled"` after `cancel_transcription()`, and then adds nothing to the history)
-- `cancel_transcription()` (stops the running `transcribe_file` at its next check, which takes a few seconds at most)
+- `cancel_transcription()` (stops the running `transcribe_file` after the current speech recognition or cleanup request finishes)
 
 Types (camelCase):
 

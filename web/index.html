@@ -1,0 +1,375 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Murmur: private voice typing for your PC</title>
+<meta name="description" content="Murmur turns your speech into clean text and pastes it into the app you are using. Everything runs on your own PC. Free and open source.">
+<meta name="theme-color" content="#15161b">
+<meta property="og:title" content="Murmur: private voice typing for your PC">
+<meta property="og:description" content="Hold a key, speak, and let go. Murmur writes clean text and pastes it into the app you are using. Everything runs on your PC.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Murmur">
+<meta property="og:url" content="https://murmur-voice.netlify.app/">
+<meta property="og:image" content="https://murmur-voice.netlify.app/og-image.jpg">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Murmur. Voice typing on your PC. Private, offline, and open source. A listening indicator appears above Ctrl, Shift, and Space keys.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Murmur: private voice typing for your PC">
+<meta name="twitter:description" content="Hold a key, speak, and let go. Murmur writes clean text and pastes it into the app you are using. Everything runs on your PC.">
+<meta name="twitter:image" content="https://murmur-voice.netlify.app/og-image.jpg">
+<meta name="twitter:image:alt" content="Murmur. Voice typing on your PC. Private, offline, and open source. A listening indicator appears above Ctrl, Shift, and Space keys.">
+<link rel="icon" href="img/icon-32.png" type="image/png">
+<link rel="stylesheet" href="styles.css">
+<script src="app.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="nav">
+  <div class="nav-in">
+    <a class="brand" href="#top" aria-label="Murmur, back to top">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4M8 6v12M12 3v18M16 7v10M20 10v4"/></svg>
+      <span>Murmur</span>
+    </a>
+    <button class="menu-btn" type="button" aria-expanded="false" aria-controls="nav-links">Menu</button>
+    <nav id="nav-links" class="nav-links" aria-label="Main">
+      <a href="#cleanup">Cleanup</a>
+      <a href="#privacy">Privacy</a>
+      <a href="#workflow">Workflow</a>
+      <a href="#vocabulary">Vocabulary</a>
+      <a href="#faq">FAQ</a>
+      <a class="btn nav-cta" href="download.html">Releases</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+
+<!-- Hero -->
+<section class="hero" id="top" aria-labelledby="hero-h">
+  <div class="wrap">
+    <h1 id="hero-h" data-r>Voice typing<br class="br-wide"> that stays on your&nbsp;PC</h1>
+    <div class="grid hero-grid">
+      <div class="hero-copy">
+        <p class="lead" data-r style="--i:1">Hold a key, speak, and let go. Murmur writes clean text and pastes it into the app you are using.</p>
+        <div class="actions" data-r style="--i:2">
+          <a class="btn" href="download.html">View releases</a>
+          <a class="link" href="https://github.com/jesubohr/murmur">View source</a>
+        </div>
+        <p class="small" data-r style="--i:3">Currently available for Windows. macOS and Linux support is planned. Free and open source under the MIT license. The installer arrives when the first release is published.</p>
+        <div class="hero-keys" data-ui data-r style="--i:4" role="img" aria-label="The shortcut keys Ctrl, Shift and Space pressed together while the Murmur overlay shows Listening, Transcribing, Polishing and Done">
+          <div class="u-keys" id="hero-keys" aria-hidden="true"><kbd class="u-kbd">Ctrl</kbd><kbd class="u-kbd">Shift</kbd><kbd class="u-kbd">Space</kbd></div>
+          <div class="pill" data-pill="listening" data-hint="hold" id="hero-pill" aria-hidden="true"></div>
+        </div>
+      </div>
+      <figure class="hero-shot" data-r style="--i:2">
+        <img src="img/murmur-settings.png" width="760" height="590" alt="The Murmur Settings window on the General page. Speech recognition and Text cleanup both show Ready. The shortcut is Ctrl, Shift and Space, with the note: hold to talk, tap to toggle hands-free, Esc to cancel.">
+      </figure>
+    </div>
+  </div>
+</section>
+
+<!-- Cleanup: the live sample -->
+<section class="section field" id="cleanup" aria-labelledby="cleanup-h">
+  <div class="wrap">
+    <div class="grid sec-head">
+      <h2 id="cleanup-h" data-r>It cleans up how you talk</h2>
+      <p class="lead" data-r style="--i:1">Pick a sample and watch Murmur turn speech into text. Murmur removes the fillers, keeps your last word, and writes numbers, names and lists the way you would type them.</p>
+    </div>
+    <div class="grid demo">
+      <fieldset class="picker" data-r style="--i:1">
+        <legend class="sr">Sample dictations</legend>
+        <label class="pick"><input type="radio" name="sample" value="0" checked><span class="pick-body"><span class="pick-name">Filler words</span><span class="pick-hint">Um, uh and repeated words go.</span></span></label>
+        <label class="pick"><input type="radio" name="sample" value="1"><span class="pick-body"><span class="pick-name">Self-corrections</span><span class="pick-hint">The last thing you said wins.</span></span></label>
+        <label class="pick"><input type="radio" name="sample" value="2"><span class="pick-body"><span class="pick-name">Spoken forms</span><span class="pick-hint">“github dot com” becomes github.com.</span></span></label>
+        <label class="pick"><input type="radio" name="sample" value="3"><span class="pick-body"><span class="pick-name">Technical terms</span><span class="pick-hint">Fixes casing: JavaScript, macOS.</span></span></label>
+        <label class="pick"><input type="radio" name="sample" value="4"><span class="pick-body"><span class="pick-name">Lists</span><span class="pick-hint">A dictated list becomes a list.</span></span></label>
+        <label class="pick"><input type="radio" name="sample" value="5"><span class="pick-body"><span class="pick-name">Line breaks</span><span class="pick-hint">“New paragraph” starts a new paragraph.</span></span></label>
+        <label class="pick"><input type="radio" name="sample" value="6"><span class="pick-body"><span class="pick-name">Spanish</span><span class="pick-hint">Spanish stays Spanish.</span></span></label>
+      </fieldset>
+      <div class="stage" data-ui data-r style="--i:2" id="stage">
+        <div class="stage-bar">
+          <div class="pill" data-pill="done" id="demo-pill" role="img" aria-label="Murmur overlay"></div>
+          <button class="u-btn" type="button" id="replay" hidden>Replay</button>
+        </div>
+        <div class="stage-text">
+          <p class="u-tag">You said</p>
+          <p class="stage-raw" id="raw">hey <span class="x">um</span> can you send me <span class="x">the</span> the invoice for october when you get a chance thanks</p>
+          <p class="u-tag accent">Murmur writes</p>
+          <p class="stage-out" id="out" aria-live="polite">Hey, can you send me the invoice for October when you get a chance? Thanks.</p>
+        </div>
+      </div>
+    </div>
+    <p class="note" data-r>These are written samples. This page does not use your microphone or send anything. If a result is only one or two words, or if cleanup fails, Murmur gives you the raw transcript.</p>
+  </div>
+</section>
+
+<!-- Privacy -->
+<section class="section" id="privacy" aria-labelledby="privacy-h">
+  <div class="wrap">
+    <div class="grid split">
+      <div class="privacy-copy">
+        <h2 id="privacy-h" data-r>Your voice stays on your PC</h2>
+        <p class="lead" data-r style="--i:1">Murmur runs two AI models on your computer. One turns speech into text. One cleans the text up. Your voice and your words never leave your PC.</p>
+        <dl class="facts">
+          <div data-r style="--i:2"><dt>About 3.2 GB</dt><dd>Murmur downloads its two models on the first start. After that you can dictate without an internet connection.</dd></div>
+          <div data-r style="--i:3"><dt>25 languages</dt><dd>English, Spanish and 23 more.</dd></div>
+          <div data-r style="--i:4"><dt>Free</dt><dd>The source is on GitHub under the MIT license.</dd></div>
+        </dl>
+      </div>
+      <div class="privacy-ui" data-r style="--i:2">
+        <div class="frag" data-ui id="dl-frag" data-state="missing" aria-label="First-run model download in Murmur Settings">
+          <p class="u-page">General</p>
+          <div class="u-group">
+            <div class="u-row">
+              <span class="u-state" data-for="stt" data-state="missing" aria-hidden="true"></span>
+              <div class="u-text"><p class="u-t">Speech recognition</p><p class="u-s" data-s="stt">Speech model not downloaded</p></div>
+              <span class="u-label" data-l="stt">Missing</span>
+            </div>
+            <div class="u-row">
+              <span class="u-state" data-for="llm" data-state="missing" aria-hidden="true"></span>
+              <div class="u-text"><p class="u-t">Text cleanup</p><p class="u-s" data-s="llm">Cleanup model not downloaded</p></div>
+              <span class="u-label" data-l="llm">Missing</span>
+            </div>
+            <div class="u-downloads" id="dl-box">
+              <div class="u-row">
+                <div class="u-text"><p class="u-t">Models are missing</p><p class="u-s">Murmur needs to download its speech and cleanup models before it can transcribe.</p></div>
+                <button class="u-btn primary" type="button" id="dl-btn" hidden>Download models</button>
+              </div>
+              <ul class="u-progress" id="dl-list" hidden>
+                <li><div class="u-meta"><span class="u-name">Speech recognition model</span><span data-pct="0">0%</span></div><div class="u-track"><div class="u-fill" data-fill="0"></div></div></li>
+                <li><div class="u-meta"><span class="u-name">Cleanup model</span><span data-pct="1">0%</span></div><div class="u-track"><div class="u-fill" data-fill="1"></div></div></li>
+              </ul>
+            </div>
+          </div>
+        </div>
+        <p class="note" id="dl-note" role="status" aria-live="polite"><span id="dl-note-text">First run: Murmur needs its models before it can transcribe.</span> <button class="textbtn" type="button" id="dl-reset" hidden>Start over</button></p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Workflow -->
+<section class="section" id="workflow" aria-labelledby="workflow-h">
+  <div class="wrap">
+    <div class="grid split split-rev">
+      <div class="workflow-ui" data-r>
+        <div class="frag" data-ui aria-label="Shortcut settings in Murmur">
+          <p class="u-page">Shortcut</p>
+          <div class="u-group u-hotkey">
+            <div class="u-hotkey-main">
+              <div class="u-keys"><kbd class="u-kbd">Ctrl</kbd><kbd class="u-kbd">Shift</kbd><kbd class="u-kbd">Space</kbd></div>
+              <span class="u-btn" aria-hidden="true">Change</span>
+            </div>
+            <p class="u-help">Hold to talk, tap to toggle hands-free, Esc to cancel.</p>
+          </div>
+        </div>
+        <div class="frag board" data-ui aria-label="The overlay at the bottom of the screen, in each state">
+          <div class="board-item"><div class="pill" data-pill="listening" data-hint="hold"></div><p class="u-s"><span class="u-t">Listening.</span> Murmur hears you. A live bar shows your microphone level.</p></div>
+          <div class="board-item"><div class="pill" data-pill="listening" data-hint="hands-free"></div><p class="u-s"><span class="u-t">Hands-free.</span> You tapped the shortcut. Recording continues until you tap again.</p></div>
+          <div class="board-item"><div class="pill" data-pill="busy" data-label="Transcribing"></div><p class="u-s"><span class="u-t">Transcribing.</span> Murmur turns your speech into text.</p></div>
+          <div class="board-item"><div class="pill" data-pill="busy" data-label="Polishing"></div><p class="u-s"><span class="u-t">Polishing.</span> Murmur cleans up the text.</p></div>
+          <div class="board-item"><div class="pill" data-pill="done"></div><p class="u-s"><span class="u-t">Done.</span> The text is in your app.</p></div>
+          <div class="board-item"><div class="pill" data-pill="error" data-message="Speech model is still loading"></div><p class="u-s"><span class="u-t">Error.</span> The overlay shows a short message.</p></div>
+        </div>
+      </div>
+      <div class="workflow-copy">
+        <h2 id="workflow-h" data-r>One shortcut, any app</h2>
+        <p class="lead" data-r style="--i:1">Click into any text box, such as an email, a chat or a document. Then use the shortcut.</p>
+        <ul class="modes">
+          <li data-r style="--i:2"><strong>Hold <kbd class="key">Ctrl+Shift+Space</kbd></strong><span>Push to talk. Recording stops when you release the keys.</span></li>
+          <li data-r style="--i:3"><strong>Tap it</strong><span>Hands-free. A tap is a press under 350 ms. Recording continues until you tap again.</span></li>
+          <li data-r style="--i:4"><strong>Press <kbd class="key">Esc</kbd></strong><span>Cancel. Nothing is pasted.</span></li>
+        </ul>
+        <p class="body" data-r style="--i:5">Murmur ignores clips shorter than 0.3 seconds or without sound. After you dictate, it pastes with Ctrl+V and restores your clipboard text, or it only copies to the clipboard. You choose in Settings.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Vocabulary -->
+<section class="section field" id="vocabulary" aria-labelledby="vocab-h">
+  <div class="wrap">
+    <div class="grid sec-head">
+      <h2 id="vocab-h" data-r>Your words, spelled right</h2>
+      <div class="two-p" data-r style="--i:1">
+        <p class="lead">Add the names and terms the cleanup must spell exactly. Add replacements for phrases you always want written the same way. Murmur applies replacements after the cleanup.</p>
+        <p class="body">In Settings, “Find terms in your text” suggests terms from text you paste or open (.txt, .md, .srt or .vtt). Murmur does not keep that text. History keeps your last results on your PC, with the raw text next to each one.</p>
+      </div>
+    </div>
+    <div class="grid vocab-grid">
+      <div class="frag vocab" data-ui data-r style="--i:1" aria-label="Vocabulary and replacements in Murmur Settings">
+        <p class="u-page">Vocabulary</p>
+        <div class="u-group u-pad">
+          <p class="u-help">Names and terms that the cleanup should spell exactly as you type them here.</p>
+          <div class="u-chips" id="chips">
+            <span class="u-chip">Murmur<button class="u-x" type="button" aria-label="Remove Murmur"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3 3l6 6M9 3l-6 6"/></svg></button></span>
+            <span class="u-chip">Tauri<button class="u-x" type="button" aria-label="Remove Tauri"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3 3l6 6M9 3l-6 6"/></svg></button></span>
+            <span class="u-chip">Parakeet<button class="u-x" type="button" aria-label="Remove Parakeet"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3 3l6 6M9 3l-6 6"/></svg></button></span>
+            <span class="u-chip">Acme<button class="u-x" type="button" aria-label="Remove Acme"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3 3l6 6M9 3l-6 6"/></svg></button></span>
+            <input type="text" id="chip-input" placeholder="Type a word, press Enter" aria-label="Add vocabulary word" autocomplete="off" spellcheck="false">
+          </div>
+        </div>
+        <p class="u-page">Replacements</p>
+        <div class="u-group u-pad">
+          <p class="u-help">Always swap a spoken phrase for fixed text, such as an address or a code snippet.</p>
+          <div id="repl">
+            <div class="u-replacement"><input type="text" value="ack me" aria-label="Replace this phrase"><span class="u-arrow" aria-hidden="true">→</span><input type="text" value="Acme" aria-label="With this text"></div>
+            <div class="u-replacement"><input type="text" value="my address" aria-label="Replace this phrase"><span class="u-arrow" aria-hidden="true">→</span><input type="text" value="221B Baker Street" aria-label="With this text"></div>
+          </div>
+          <button class="u-btn" type="button" id="repl-add">Add replacement</button>
+        </div>
+      </div>
+      <div class="frag history" data-ui data-r style="--i:2" aria-label="History in Murmur Settings">
+        <p class="u-page">History</p>
+        <ul class="u-entries" id="entries">
+          <li class="u-entry">
+            <p class="u-et">Let’s do this first, then put these things here so we can have this set up.</p>
+            <div class="u-meta"><span>Just now</span><span class="u-badge">AI</span></div>
+            <div class="u-actions"><button class="u-btn small" type="button" data-copy>Copy</button><button class="u-icon" type="button" aria-expanded="false" aria-label="Show details"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 4.5L6 8l3.5-3.5"/></svg></button></div>
+            <div class="u-detail" hidden><p>Mm, lets do this first and then I don't now, put these things here to to mhm be able to have good</p></div>
+          </li>
+          <li class="u-entry">
+            <p class="u-et">Hey, can you send me the invoice for October when you get a chance? Thanks.</p>
+            <div class="u-meta"><span>12 minutes ago</span><span class="u-badge">AI</span></div>
+            <div class="u-actions"><button class="u-btn small" type="button" data-copy>Copy</button><button class="u-icon" type="button" aria-expanded="false" aria-label="Show details"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 4.5L6 8l3.5-3.5"/></svg></button></div>
+            <div class="u-detail" hidden><p>hey can you send me the invoice for october when you get a chance thanks</p></div>
+          </li>
+          <li class="u-entry">
+            <p class="u-et">The meeting is moved to Thursday at 3 PM. Please bring the Acme report.</p>
+            <div class="u-meta"><span>5 hours ago</span><span class="u-badge">AI</span></div>
+            <div class="u-actions"><button class="u-btn small" type="button" data-copy>Copy</button><button class="u-icon" type="button" aria-expanded="false" aria-label="Show details"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 4.5L6 8l3.5-3.5"/></svg></button></div>
+            <div class="u-detail" hidden><p>um so the meeting is moved to thursday at three p m and uh please bring the ack me report</p></div>
+          </li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- How it works -->
+<section class="how" id="how" aria-labelledby="how-h">
+  <div class="how-grid">
+    <div class="how-text">
+      <h2 id="how-h">How it works</h2>
+      <h3 id="how-clause" aria-live="polite">First, Murmur listens.</h3>
+      <p class="body" id="how-line">Both models run on your computer.</p>
+    </div>
+    <div class="how-frag">
+      <div class="frag how-card" data-ui id="how-card" aria-label="What Murmur does at each step">
+        <div class="how-view" data-view="0">
+          <div class="pill" data-pill="listening" data-hint="hold"></div>
+          <div class="u-group">
+            <div class="u-row"><div class="u-text"><p class="u-t">Microphone</p></div><span class="u-select">System default</span></div>
+          </div>
+          <p class="u-help">Murmur records your voice from the microphone. A live bar shows the level. It ignores clips shorter than 0.3 seconds or without sound.</p>
+        </div>
+        <div class="how-view" data-view="1">
+          <div class="pill" data-pill="busy" data-label="Transcribing"></div>
+          <div class="u-group u-pad"><p class="u-tag">Raw transcript</p><p class="u-body">um so the meeting is moved to thursday at three p m and uh please bring the ack me report</p></div>
+          <p class="u-help">NVIDIA Parakeet TDT 0.6B v3 turns the recording into text. It supports English, Spanish and 23 more languages.</p>
+        </div>
+        <div class="how-view" data-view="2">
+          <div class="pill" data-pill="busy" data-label="Polishing"></div>
+          <div class="u-group u-pad"><p class="u-tag">You said</p><p class="u-body u-dim">um so the meeting is moved to thursday at three p m and uh please bring the ack me report</p><p class="u-tag accent">Murmur writes</p><p class="u-body">The meeting is moved to Thursday at 3 PM. Please bring the Acme report.</p></div>
+          <p class="u-help">Qwen3 4B Instruct 2507, a small language model, fixes the text.</p>
+        </div>
+        <div class="how-view" data-view="3">
+          <div class="pill" data-pill="done"></div>
+          <div class="u-group u-pad"><p class="u-tag">Active app</p><p class="u-body">The meeting is moved to Thursday at 3 PM. Please bring the Acme report.<span class="u-caret" aria-hidden="true"></span></p></div>
+          <div class="u-group"><div class="u-row"><div class="u-text"><p class="u-t">After dictation</p></div><span class="u-select">Paste into active app</span></div></div>
+        </div>
+      </div>
+    </div>
+    <div class="how-slider">
+      <div class="range">
+        <div class="range-track" aria-hidden="true"><div class="range-fill" id="range-fill"></div></div>
+        <input type="range" id="how-range" min="0" max="3" step="1" value="0" aria-label="Step" aria-valuetext="Listen">
+      </div>
+      <div class="range-names" id="range-names">
+        <button type="button" data-i="0" aria-pressed="true">Listen</button>
+        <button type="button" data-i="1" aria-pressed="false">Write</button>
+        <button type="button" data-i="2" aria-pressed="false">Clean up</button>
+        <button type="button" data-i="3" aria-pressed="false">Paste</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- FAQ -->
+<section class="section" id="faq" aria-labelledby="faq-h">
+  <div class="wrap faq">
+    <div class="faq-row"><h2 id="faq-h" data-r>Questions</h2></div>
+    <div class="faq-row" data-r>
+      <h3>What does the first start download?</h3>
+      <p>Two models, about 3.2 GB in total: NVIDIA Parakeet TDT 0.6B v3 for speech and Qwen3 4B Instruct 2507 for cleanup. They are saved in <code>%APPDATA%\com.murmur.app\models</code>. After that, dictation works without an internet connection. The first start after an install loads the models and builds a cache, which takes about 10 seconds. Later starts take about 3 seconds.</p>
+    </div>
+    <div class="faq-row" data-r>
+      <h3>Which platforms does Murmur support?</h3>
+      <p>Murmur currently supports Windows. macOS and Linux versions are planned. When the first release is published, run <code>Murmur_x.y.z_x64-setup.exe</code> from the <a href="download.html">Releases page</a>. You do not need administrator rights. The installer is not signed, so Windows can show “Windows protected your PC”. Click More info, then Run anyway.</p>
+    </div>
+    <div class="faq-row" data-r>
+      <h3>What hardware does it need?</h3>
+      <p>Murmur can use your graphics card (GPU) to work faster. If you have no suitable GPU, you can set speech recognition to use the processor (CPU) in Settings. Settings also shows which device the cleanup model uses. There is no published minimum specification yet, and the models need about 3.2 GB of disk space.</p>
+    </div>
+    <div class="faq-row" data-r>
+      <h3>Does anything leave my computer?</h3>
+      <p>No. Both models run on your computer, so your audio and text stay there. Only the first-run model download uses the internet. History and settings are files in <code>%APPDATA%\com.murmur.app</code>, and you can clear history in Settings.</p>
+    </div>
+    <div class="faq-row" data-r>
+      <h3>Which languages does it support?</h3>
+      <p>25 languages: English, Spanish and 23 more. The cleanup keeps Spanish as Spanish.</p>
+    </div>
+    <div class="faq-row" data-r>
+      <h3>What if the cleanup gets it wrong?</h3>
+      <p>If the result is only one or two words, or if the cleanup fails, you get the raw transcript. You can also turn AI cleanup off in Settings or from the tray menu.</p>
+    </div>
+    <div class="faq-row" data-r>
+      <h3>What are the limits?</h3>
+      <p>After pasting, Murmur restores only text on the clipboard, not images or files. While Murmur processes a clip, it ignores a new hotkey press. Clips shorter than 0.3 seconds or without sound are ignored.</p>
+    </div>
+    <div class="faq-row" data-r>
+      <h3>Does it cost anything?</h3>
+      <p>No. Murmur is free, and the source code is on GitHub under the <a href="https://github.com/jesubohr/murmur/blob/main/LICENSE">MIT license</a>.</p>
+    </div>
+  </div>
+</section>
+
+<!-- Close -->
+<section class="close" id="download" aria-labelledby="close-h">
+  <div class="wrap">
+    <h2 id="close-h" data-r>Hold a key.<br> Say it.</h2>
+    <div class="close-actions" data-r style="--i:1">
+      <a class="btn" href="download.html">View releases</a>
+      <span class="or">or</span>
+      <a class="btn quiet" href="https://github.com/jesubohr/murmur">View source</a>
+    </div>
+    <p class="small" data-r style="--i:2">Free and MIT licensed. Currently supports Windows; macOS and Linux support is planned. The installer arrives when the first release is published. The first start then downloads about 3.2 GB of models.</p>
+  </div>
+</section>
+</main>
+
+<footer class="foot">
+  <div class="wrap">
+    <p class="wordmark" id="wordmark" aria-hidden="true"><span id="wordmark-text">Murmur</span></p>
+    <nav class="foot-links" aria-label="Footer">
+      <a href="download.html">Releases</a>
+      <a href="https://github.com/jesubohr/murmur">Source</a>
+      <a href="https://github.com/jesubohr/murmur/blob/main/LICENSE">License</a>
+      <a href="https://github.com/jesubohr/murmur#third-party-components">Third-party components</a>
+    </nav>
+  </div>
+</footer>
+
+<template id="pill-tpl">
+  <div class="view listening"><span class="rec-dot"></span><div class="bars"></div><span class="time">0:00</span><span class="hint">hold</span></div>
+  <div class="view busy"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><span class="busy-label">Transcribing</span></div>
+  <div class="view done"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7"/></svg><span>Done</span></div>
+  <div class="view error"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 4v5M8 11.5v.5"/></svg><span class="message">Error</span></div>
+  <div class="view cancelled"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 4.5l7 7M11.5 4.5l-7 7"/></svg><span>Cancelled</span></div>
+</template>
+</body>
+</html>

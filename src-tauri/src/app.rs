@@ -411,12 +411,12 @@ fn stop_recording(app: &AppHandle, state: &Arc<App>, recording: Recording) -> Ph
 fn process(app: &AppHandle, state: &Arc<App>, samples: &[f32]) {
     let settings = state.settings.read().unwrap().clone();
     let mut stt = state.stt.lock().unwrap();
-    let llm = state.llm.lock().unwrap();
+    let mut llm = state.llm.lock().unwrap();
     let Some(stt) = stt.as_mut() else {
         return show_error(app, state, "Speech model is not loaded");
     };
 
-    let result = pipeline::run(stt, llm.as_ref(), &settings, samples, |stage, progress| {
+    let result = pipeline::run(stt, llm.as_mut(), &settings, samples, |stage, progress| {
         // Later values of the same stage would only repeat the overlay event.
         if progress == 0.0 {
             match stage {
@@ -735,7 +735,7 @@ fn transcribe_file_blocking(app: &AppHandle, state: &Arc<App>, path: &str, clean
     let mut settings = state.settings.read().unwrap().clone();
     settings.cleanup_enabled = cleanup;
     let mut stt = state.stt.lock().unwrap();
-    let llm = state.llm.lock().unwrap();
+    let mut llm = state.llm.lock().unwrap();
     let Some(stt) = stt.as_mut() else {
         return Err("Speech model is still loading".into());
     };
@@ -744,7 +744,7 @@ fn transcribe_file_blocking(app: &AppHandle, state: &Arc<App>, path: &str, clean
     if cancelled() {
         return Err("Cancelled".into());
     }
-    let output = pipeline::run(stt, llm.as_ref(), &settings, &samples, |stage, progress| {
+    let output = pipeline::run(stt, llm.as_mut(), &settings, &samples, |stage, progress| {
         let stage = match stage {
             Stage::Transcribing => "transcribing",
             Stage::Polishing => "polishing",
@@ -755,8 +755,11 @@ fn transcribe_file_blocking(app: &AppHandle, state: &Arc<App>, path: &str, clean
         }
         Ok(())
     })
-    .map_err(|e| if cancelled() { "Cancelled".to_string() } else { format!("Transcription failed: {e:#}") })?
-    .ok_or("No speech found in this file")?;
+    .map_err(|e| if cancelled() { "Cancelled".to_string() } else { format!("Transcription failed: {e:#}") })?;
+    if cancelled() {
+        return Err("Cancelled".into());
+    }
+    let output = output.ok_or("No speech found in this file")?;
 
     log::info!("Transcribed file {:.1}s: stt {} ms, llm {} ms, {} characters", output.audio_s, output.stt_ms, output.llm_ms, output.cleaned.chars().count());
     Ok(add_history(app, &output))

@@ -15,3 +15,9 @@ tests/*.png
 *.gguf
 *.log
 .env*
+
+# Local Netlify folder
+.netlify
+
+# Local landing page design checks
+.taste-skill/

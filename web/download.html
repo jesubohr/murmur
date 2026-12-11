@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Download Murmur</title>
+<meta name="description" content="Download Murmur, the free and open source voice typing app. Currently available for Windows. macOS and Linux support is planned.">
+<meta name="theme-color" content="#15161b">
+<meta property="og:title" content="Download Murmur">
+<meta property="og:description" content="Download the latest Murmur installer for Windows. Free and open source.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Murmur">
+<meta property="og:url" content="https://murmur-voice.netlify.app/download.html">
+<meta property="og:image" content="https://murmur-voice.netlify.app/og-image.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="img/icon-32.png" type="image/png">
+<link rel="stylesheet" href="styles.css">
+<script src="download.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="nav">
+  <div class="nav-in">
+    <a class="brand" href="index.html" aria-label="Murmur, home">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4M8 6v12M12 3v18M16 7v10M20 10v4"/></svg>
+      <span>Murmur</span>
+    </a>
+    <a class="nav-link" href="https://github.com/jesubohr/murmur">Source</a>
+  </div>
+</header>
+
+<main id="main">
+  <section class="dl" aria-labelledby="dl-h">
+    <div class="wrap">
+      <h1 id="dl-h">Download Murmur</h1>
+      <p class="lead">Free and open source. The installer is for Windows 10, 64-bit. You do not need administrator rights.</p>
+
+      <ul class="platforms">
+        <li>
+          <span class="platform-name">Windows</span>
+          <a class="btn" id="dl-windows" href="https://github.com/jesubohr/murmur/releases/latest">Download for Windows</a>
+        </li>
+        <li>
+          <span class="platform-name">macOS</span>
+          <button class="btn" type="button" disabled aria-describedby="dl-soon">Download for macOS</button>
+        </li>
+        <li>
+          <span class="platform-name">Linux</span>
+          <button class="btn" type="button" disabled aria-describedby="dl-soon">Download for Linux</button>
+        </li>
+      </ul>
+
+      <p class="dl-status" id="dl-status" role="status"></p>
+      <p class="small" id="dl-soon">macOS and Linux support is coming soon.</p>
+      <p class="note">The installer is not signed, so Windows can show “Windows protected your PC”. Click More info, then Run anyway. On the first start, Murmur downloads about 3.2 GB of models.</p>
+      <p class="note"><a class="link" href="https://github.com/jesubohr/murmur/releases">See all releases</a></p>
+    </div>
+  </section>
+</main>
+
+<footer class="foot">
+  <div class="wrap">
+    <p class="wordmark" aria-hidden="true"><span id="wordmark-text">Murmur</span></p>
+    <nav class="foot-links" aria-label="Footer">
+      <a href="index.html">Home</a>
+      <a href="https://github.com/jesubohr/murmur/releases">Releases</a>
+      <a href="https://github.com/jesubohr/murmur">Source</a>
+      <a href="https://github.com/jesubohr/murmur/blob/main/LICENSE">License</a>
+      <a href="https://github.com/jesubohr/murmur#third-party-components">Third-party components</a>
+    </nav>
+  </div>
+</footer>
+</body>
+</html>
