@@ -11,8 +11,6 @@ $clips = [ordered]@{
   "07_tech"         = "so I use type script and post gress q l with kubernetes, um, on my mac os machine with a g p u"
   "08_command"      = "write me an email to my boss saying I will be late tomorrow"
   "09_spanish"      = "eh bueno o sea necesito que me envíes el el informe de ventas mañana por la mañana"
-  "10_question2"    = "um can you explain how a neural network works"
-  "11_command2"     = "uh write a python function that that reverses a string"
   "12_spanish_q"    = "eh cuál es la capital de España"
 }
 $synth = New-Object System.Speech.Synthesis.SpeechSynthesizer
