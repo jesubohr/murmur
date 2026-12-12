@@ -1,11 +1,44 @@
-# Test review
+# Windows verification
+
+Follow the [build instructions](../README.md) to install Rust and fetch the
+native binaries. Run these commands from the project root. You can also use
+`npm run` in place of `pnpm run`.
+
+| Command | What it checks |
+| --- | --- |
+| `pnpm test` | Audio decoding, speech thresholds, resampling, transcript splitting, cleanup fallback, and typed input. GitHub Actions runs the Rust suite on PRs and pushes to main. |
+| `pnpm run test:e2e` | App startup, Escape cancellation, hold and toggle recording, overlay rendering, transcription, cleanup, history, delivery to a file, and shutdown. |
+| `pnpm run test:models` | Ten WAV files and one typed Spanish question. Checks cleanup and key phrases, then prints stage timings. Review the two Spanish WAV results manually because the English voice distorts them. |
+| `pnpm run bench` | First inference and median of five warm runs on the same ten-second clip for CPU and DirectML. Requires a discrete GPU. |
+
+For desktop and model checks, install the models through Murmur first.
+The runner uses CPU speech recognition by default. Append `-Device gpu` to
+either pnpm command to exercise DirectML. Cleanup uses the local llama server.
+Run one check at a time. Compare benchmarks on the same machine under similar
+load. The debug build timings help identify changes during development.
+
+Keep Windows unlocked for the desktop check. It sends F24 and Escape to the
+global shortcut handler and briefly shows the overlay. Avoid typing or
+dictating during the run. The debug build uses a separate app identifier
+and a fresh profile under `src-tauri/target/verification/<run-id>`. It reads
+the installed models, decodes a WAV without opening the microphone, and
+writes delivery to a file. The check leaves the clipboard alone.
+
+The runner prints the artifact directory and removes the large model cache
+after each run. Inspect `logs/murmur.log`, `logs/llama-server.log`,
+`history.jsonl`, `listening.png`, and `processing.png` for desktop failures.
+The screenshot check detects blank output. Inspect layout and text manually.
+Model and benchmark runs save `report.json` and `bench.json`, respectively.
+The older Notepad check below still covers real paste manually.
+
+## December 2026 corpus review
 
 The December 2026 review reduced the manual model corpus from 24 cases to 18
 (12 to 10 audio clips and 12 to 8 typed transcripts). It kept all four Rust
 tests. Production code, the CLI test modes, and the UI preview mock did not need
 changes for this cleanup.
 
-## Automated tests
+### Original automated tests
 
 Run `cargo test --manifest-path src-tauri/Cargo.toml --locked` from the project
 root. The four tests in `src-tauri/src/pipeline.rs` protect core transcript
@@ -27,10 +60,8 @@ constants, or derived serialization to remove.
 `tools/run_tests.sh` runs the audio corpus through speech recognition and optional
 cleanup. `tools/text_tests.sh` passes typed transcripts directly to cleanup, so
 speech recognition errors do not obscure prompt behavior. These scripts print
-results for human review. They have no expected-output assertions and do not
-establish a passing quality score. Their error handlers can also mask a failed
-CLI invocation, so check the process outcome and use fresh output when reviewing
-results.
+results for human review. Both scripts stop when the CLI fails. Use
+`pnpm run test:models` for automated output checks.
 
 Keep the following audio cases in `tests/audio`; `tests/make_audio.ps1` generates
 the same set:
@@ -75,7 +106,7 @@ Removed cases:
 - CLI `--test` and `--bench` modes support model diagnosis and CPU/GPU comparison.
 - `ui/mock.js` supports browser previews; it is not an automated test suite.
 
-## Existing coverage limits
+## Coverage limits at the time of the review
 
 The release workflow builds the installer but does not run `cargo test`. The
 manual checks do not replace automated regression coverage for recording state,

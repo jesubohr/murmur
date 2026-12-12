@@ -32,14 +32,20 @@ pub fn has_speech(samples: &[f32]) -> bool {
     samples.len() >= MIN_SAMPLES && samples.iter().any(|s| s.abs() >= SILENCE_PEAK)
 }
 
-pub struct Recording {
-    stop: Sender<()>,
-    thread: JoinHandle<Vec<f32>>,
+pub enum Recording {
+    Fixture(Vec<f32>),
+    Live {
+        stop: Sender<()>,
+        thread: JoinHandle<Vec<f32>>,
+    },
 }
 
 impl Recording {
     /// Starts capturing. `on_level` gets a 0..1 loudness value about 20 times per second.
     pub fn start(microphone: Option<&str>, on_level: impl Fn(f32) + Send + 'static) -> Result<Self> {
+        if let Some(path) = std::env::var_os("MURMUR_FAKE_WAV") {
+            return read_file(Path::new(&path)).map(Self::Fixture);
+        }
         let microphone = microphone.map(str::to_string);
         let (ready_tx, ready_rx) = mpsc::channel::<Result<(), String>>();
         let (stop_tx, stop_rx) = mpsc::channel::<()>();
@@ -65,17 +71,17 @@ impl Recording {
         });
 
         ready_rx.recv()?.map_err(|e| anyhow!(e))?;
-        Ok(Self { stop: stop_tx, thread })
+        Ok(Self::Live { stop: stop_tx, thread })
     }
 
     /// Stops capturing and returns 16 kHz mono samples.
     pub fn finish(self) -> Vec<f32> {
-        let _ = self.stop.send(());
-        let samples = self.thread.join().unwrap_or_default();
-        // Test hook: replaces the microphone audio with an audio file.
-        match std::env::var("MURMUR_FAKE_WAV") {
-            Ok(path) => read_file(Path::new(&path)).unwrap_or(samples),
-            Err(_) => samples,
+        match self {
+            Self::Fixture(samples) => samples,
+            Self::Live { stop, thread } => {
+                let _ = stop.send(());
+                thread.join().unwrap_or_default()
+            }
         }
     }
 }
@@ -234,4 +240,33 @@ pub fn read_file(path: &Path) -> Result<Vec<f32>> {
         }
     }
     Ok(out)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn rejects_short_and_silent_audio() {
+        assert!(!has_speech(&vec![1.0; MIN_SAMPLES - 1]));
+        assert!(!has_speech(&vec![0.0; SAMPLE_RATE as usize]));
+        assert!(has_speech(&vec![-SILENCE_PEAK; MIN_SAMPLES]));
+    }
+
+    #[test]
+    fn resampling_keeps_duration_and_level() {
+        for rate in [44100, 48000] {
+            let samples = resample(&vec![0.5; rate as usize], rate, SAMPLE_RATE);
+            assert!(samples.len().abs_diff(SAMPLE_RATE as usize) <= 1);
+            assert!(samples.iter().all(|s| (s - 0.5).abs() < 0.0001));
+        }
+    }
+
+    #[test]
+    fn decodes_question_fixture() {
+        let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../tests/audio/04_question.wav");
+        let samples = read_file(&path).unwrap();
+        assert!(has_speech(&samples));
+        assert!(samples.iter().all(|s| s.is_finite()));
+    }
 }

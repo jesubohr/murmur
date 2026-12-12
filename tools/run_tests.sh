@@ -1,7 +1,8 @@
 #!/bin/sh
+set -eu
 # Runs the whole pipeline on the SAPI clips and prints raw vs cleaned.
 cd "$(dirname "$0")/.."
-"${MURMUR_EXE:-./src-tauri/target/release/murmur.exe}" --test "$@" tests/audio/*.wav --out tests/last_run.json > /dev/null || echo "murmur --test failed"
+"${MURMUR_EXE:-./src-tauri/target/release/murmur.exe}" --test "$@" tests/audio/*.wav --out tests/last_run.json > /dev/null
 node -e '
 const r = require("./tests/last_run.json");
 console.log(`stt: ${r.stt_device} (load+warmup ${r.stt_load_and_warmup_ms} ms), llm start ${r.llm_start_ms} ms`);
