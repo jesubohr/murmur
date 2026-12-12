@@ -13,6 +13,7 @@
     inputDevice: null,
     sttDevice: "gpu",
     cleanupEnabled: true,
+    cleanupModel: "eloq",
     vocabulary: ["Murmur", "Tauri", "Parakeet", "Acme"],
     replacements: [
       { from: "ack me", to: "Acme" },
@@ -23,6 +24,7 @@
     launchAtLogin: false,
   };
 
+  const mockModels = ["eloq"];
   const ready = { state: "ready" };
   const statusVariants = {
     missing: { stt: { state: "missing", message: "Speech model not downloaded" }, llm: ready, modelsMissing: true },
@@ -139,6 +141,8 @@
     clear_history: () => { history = []; },
     delete_history: ({ id }) => { history = history.filter((e) => e.id !== id); },
     set_hotkey_capture: () => {},
+    installed_cleanup_models: () => mockModels,
+    download_cleanup_model: ({ model }) => mockModels.push(model),
     download_models: () => simulateDownload(),
     open_log_folder: () => {},
     save_text_file: ({ name }) => name,

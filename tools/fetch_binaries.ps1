@@ -6,6 +6,17 @@ $ProgressPreference = "SilentlyContinue"
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 
 $root = Split-Path $PSScriptRoot -Parent
+$llamaDir = Join-Path $root "src-tauri\resources\llama"
+$llamaUrl = "https://github.com/ggml-org/llama.cpp/releases/download/b11741/llama-b11741-bin-win-vulkan-x64.zip"
+$llamaSha = "1981b9898b68dc6637077d6c618effaa350f5939ee75e9a4d803508708413ab5"
+$llamaFiles = @(
+    "ggml-base.dll", "ggml-cpu-alderlake.dll", "ggml-cpu-cannonlake.dll", "ggml-cpu-cascadelake.dll",
+    "ggml-cpu-cooperlake.dll", "ggml-cpu-haswell.dll", "ggml-cpu-icelake.dll", "ggml-cpu-ivybridge.dll",
+    "ggml-cpu-piledriver.dll", "ggml-cpu-sandybridge.dll", "ggml-cpu-sapphirerapids.dll",
+    "ggml-cpu-skylakex.dll", "ggml-cpu-sse42.dll", "ggml-cpu-x64.dll", "ggml-cpu-zen4.dll",
+    "ggml-vulkan.dll", "ggml.dll", "libomp.dll", "llama-common.dll", "llama-server-impl.dll",
+    "llama-server.exe", "llama.dll", "mtmd.dll"
+)
 $eloqDir = Join-Path $root "src-tauri\resources\eloq"
 $dmlDir = Join-Path $root "src-tauri\dml"
 
@@ -44,6 +55,16 @@ function Test-Present($dir, $names) {
 $tmp = Join-Path ([IO.Path]::GetTempPath()) ("murmur-fetch-" + [guid]::NewGuid())
 New-Item -ItemType Directory -Path $tmp | Out-Null
 try {
+    if (Test-Present $llamaDir $llamaFiles) {
+        Write-Host "llama.cpp: already present"
+    } else {
+        $zip = Get-Archive $llamaUrl $llamaSha $tmp
+        New-Item -ItemType Directory -Force -Path $llamaDir | Out-Null
+        $entries = @{}
+        foreach ($f in $llamaFiles) { $entries[$f] = Join-Path $llamaDir $f }
+        Expand-Entries $zip $entries
+        Write-Host "llama.cpp: $($llamaFiles.Count) files in $llamaDir"
+    }
     if ($Force -or !(Test-Path "$eloqDir\$revision.ready")) {
         $zip = Get-Archive "https://www.python.org/ftp/python/3.12.10/python-3.12.10-embed-amd64.zip" $pythonSha $tmp
         $runtime = Join-Path $tmp "runtime"

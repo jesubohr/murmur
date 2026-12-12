@@ -13,7 +13,10 @@ native binaries. Run these commands from the project root. You can also use
 
 For desktop and model checks, install the models through Murmur first.
 The runner uses CPU speech recognition by default. Append `-Device gpu` to
-either pnpm command to exercise DirectML. Cleanup uses the bundled Eloq runtime.
+either pnpm command to exercise DirectML. Cleanup uses the bundled Eloq runtime by default. To check Qwen and Gemma, run
+`cargo test --manifest-path src-tauri/Cargo.toml --locked local_cleanup_models -- --ignored --nocapture`.
+This test reuses installed weights and downloads any missing ones to a temporary
+folder (up to 3.3 GB). It checks that both models preserve a dictated question.
 Run one check at a time. Compare benchmarks on the same machine under similar
 load. The debug build timings help identify changes during development.
 

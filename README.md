@@ -52,7 +52,7 @@ Murmur works in three steps:
 
 1. **Listen.** Murmur records your voice from the microphone.
 2. **Write.** A speech recognition model turns the recording into text. Murmur uses NVIDIA Parakeet TDT 0.6B v3. It supports English, Spanish, and 23 more languages.
-3. **Clean up.** Eloq edits your transcript on the CPU. Murmur then pastes the result.
+3. **Clean up.** Eloq edits your transcript on the CPU by default. In **Settings > AI Cleanup**, you can download Qwen3 4B Instruct (2.5 GB) or Gemma 3 1B (806 MB). Click **Use** to switch. All three run locally on the CPU. Murmur reuses existing downloads. Murmur then pastes the result.
 
 Both models run **locally**. This means they run on your computer, not on a server on the internet. Your audio and your text stay private.
 
@@ -109,7 +109,7 @@ Settings are stored in `%APPDATA%\com.murmur.app\settings.json`. History is stor
 
 This part is for people who build, test, or change Murmur.
 
-Pipeline: hotkey, microphone, 16 kHz mono, speech to text (NVIDIA Parakeet TDT 0.6B v3, int8 ONNX, English, Spanish and 23 more languages), cleanup with Eloq on the CPU, paste.
+Pipeline: hotkey, microphone, 16 kHz mono, speech to text (NVIDIA Parakeet TDT 0.6B v3, int8 ONNX, English, Spanish and 23 more languages), cleanup with the selected model on the CPU, paste.
 
 ## Rebuild
 
@@ -117,7 +117,7 @@ Needs Python 3.11 or newer with pip, Rust (MSVC), Node.js, and Visual Studio Bui
 
 ```
 npm install
-powershell -File tools/fetch_binaries.ps1     # Eloq and DirectML, use -Force to download again
+powershell -File tools/fetch_binaries.ps1     # Eloq, llama.cpp and DirectML, use -Force to download again
 npx tauri build          # NSIS installer: src-tauri/target/release/bundle/nsis/
 ```
 
@@ -129,7 +129,7 @@ Install per user: `Murmur_0.1.0_x64-setup.exe /S`. The app goes to `%LOCALAPPDAT
 2. Commit, then push a tag: `git tag v0.3.0 && git push origin v0.3.0`.
 3. `.github/workflows/release.yml` builds the installer and attaches it to a draft release. Write the notes and publish the draft on GitHub.
 
-The fetch script verifies the Python, Eloq, and DirectML archives and installs the Python dependencies into the app resources. End users do not need Python.
+The fetch script verifies the Python, Eloq, llama.cpp, and DirectML archives and installs the Python dependencies into the app resources. End users do not need Python.
 
 Regenerate the icon: `powershell -File tools/make_icon.ps1 -Out tools/app-icon.png`, then `npx tauri icon tools/app-icon.png` (delete the extra mobile folders it creates).
 
@@ -150,9 +150,9 @@ murmur.exe --bench clip.wav [--out result.json]     # encoder on CPU and on the 
 ## Design notes
 
 - **STT**: `ort` 2.0.0-rc.12 with the DirectML provider on the DXGI adapter with the most dedicated memory (the RX 6600). The mel preprocessor and the small decoder run on the CPU. DirectML recompiles the encoder for every new input length and keeps only one compiled shape, so on the GPU the encoder always gets 1024 frames (padded), and longer audio is split at the quietest point into chunks of at most 9.5 s. On the CPU, audio longer than 60 s is split the same way. Audio files are decoded with `symphonia`. The cleanup gets long transcripts in parts of at most 1200 characters.
-- **Cleanup**: Murmur starts the bundled Eloq process and sends JSON Lines through private pipes. Eloq uses style 0.5, the configured vocabulary, and the English or Spanish editor. A Windows job ends the process when Murmur exits.
+- **Cleanup**: With Eloq selected, Murmur starts the bundled Eloq process and sends JSON Lines through private pipes. Eloq uses style 0.5, the configured vocabulary, and the English or Spanish editor. For Qwen and Gemma, Murmur starts llama.cpp on the loopback interface. A Windows job ends the process when Murmur exits.
 - **Start**: `main` starts the logger first. When the models exist and no other Murmur runs (named mutex), the models load before Tauri builds its windows. The Settings window is created when it is first opened. The saved encoder graph makes later starts faster.
-- **Threads**: the hotkey handler only sends messages. One worker thread owns the recording state machine; STT and Eloq run on separate threads.
+- **Threads**: the hotkey handler only sends messages. One worker thread owns the recording state machine; STT and cleanup run on separate threads.
 
 ## UI contract (backend to frontend)
 
@@ -168,6 +168,7 @@ Commands (call with `window.__TAURI__.core.invoke`, arguments in camelCase):
 - `clear_history()`
 - `delete_history({ id })` (removes one entry; error string when the file cannot be written)
 - `set_hotkey_capture({ active })` (while true, the global hotkey is unregistered so the UI can record a key combination)
+- `installed_cleanup_models()` and `download_cleanup_model({ model })`
 - `download_models()` (progress through events)
 - `open_log_folder()`
 - `pick_audio_file() -> string|null` (native file dialog, audio files only)
@@ -178,7 +179,7 @@ Commands (call with `window.__TAURI__.core.invoke`, arguments in camelCase):
 Types (camelCase):
 
 ```
-Settings { hotkey, inputDevice: string|null, sttDevice: "gpu"|"cpu", cleanupEnabled, vocabulary: string[],
+Settings { hotkey, inputDevice: string|null, sttDevice: "gpu"|"cpu", cleanupEnabled, cleanupModel: "eloq"|"qwen"|"gemma", vocabulary: string[],
            replacements: { from, to }[], pasteMode: "paste"|"clipboard", sounds, launchAtLogin }
 Status { stt: ComponentStatus, llm: ComponentStatus, sttDeviceActive, llmDevice, modelsMissing, version }
 ComponentStatus { state: "loading"|"ready"|"error"|"missing", message: string|null }
@@ -190,6 +191,7 @@ Events (to all windows):
 - `pipeline-state`: `{ state: "idle"|"listening"|"transcribing"|"polishing"|"done"|"error"|"cancelled", message, mode: "hold"|"toggle"|null }`
 - `mic-level`: number 0 to 1, about 20 per second, only while listening
 - `status-changed`: `Status`
+- `cleanup-progress`: `{ model, downloaded, total }`
 - `download-progress`: `{ file, downloaded, total, done, error }` (`done` is true when one file is complete; all models are present when `status-changed` reports `modelsMissing: false`)
 - `history-added`: `HistoryEntry`
 - `settings-changed`: `Settings` (for example when the tray toggles AI cleanup)
@@ -205,7 +207,7 @@ Events (to all windows):
 | [NVIDIA Parakeet TDT 0.6B v3](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3) (ONNX conversion by istupakov) | CC-BY-4.0 |
 | [Eloq](https://github.com/jesubohr/Eloq) | Apache-2.0, see bundled notices |
 
-The models are not part of this repository. Murmur downloads them on first run.
+Murmur includes Eloq and [llama.cpp](https://github.com/ggml-org/llama.cpp). It downloads speech files on first run and [Qwen](https://huggingface.co/bartowski/Qwen_Qwen3-4B-Instruct-2507-GGUF) or [Gemma](https://huggingface.co/ggml-org/gemma-3-1b-it-GGUF) only on request.
 
 ## License
 

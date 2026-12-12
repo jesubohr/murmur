@@ -151,6 +151,8 @@ pub fn run(eloq_dir: PathBuf) -> Result<()> {
             delete_history,
             set_hotkey_capture,
             download_models,
+            installed_cleanup_models,
+            download_cleanup_model,
             open_log_folder,
             pick_audio_file,
             save_text_file,
@@ -611,18 +613,25 @@ fn load_stt(state: &Arc<App>) {
 
 fn load_llm(state: &Arc<App>) {
     set_status(state, |s| s.llm = component("loading", ""));
-    match Llm::start(&state.eloq_dir) {
+    let mut active = state.llm.lock().unwrap();
+    let model = state.settings.read().unwrap().cleanup_model;
+    active.take();
+    if !model.installed() {
+        set_status(state, |s| s.llm = component("missing", "Download the selected model in AI Cleanup"));
+        return;
+    }
+    match Llm::start(&state.eloq_dir, model) {
         Ok(llm) => {
             log::info!("LLM ready, {} ms after main", logger::since_main_ms());
             let device = "CPU".to_string();
-            *state.llm.lock().unwrap() = Some(llm);
+            *active = Some(llm);
             set_status(state, |s| {
                 s.llm = component("ready", "");
                 s.llm_device = device;
             });
         }
         Err(error) => {
-            log::error!("Eloq failed to start: {error:#}");
+            log::error!("Cleanup model failed to start: {error:#}");
             set_status(state, |s| s.llm = component("error", &format!("{error:#}")));
         }
     }
@@ -639,6 +648,9 @@ fn get_settings(state: Shared) -> Settings {
 #[tauri::command]
 fn save_settings(app: AppHandle, state: Shared, settings: Settings) -> Result<Settings, String> {
     let old = state.settings.read().unwrap().clone();
+    if settings.cleanup_model != old.cleanup_model && !settings.cleanup_model.installed() {
+        return Err("Download this cleanup model first.".into());
+    }
     if settings.hotkey != old.hotkey {
         Shortcut::from_str(&settings.hotkey).map_err(|e| format!("Invalid hotkey: {e}"))?;
         // While the UI records a key combination the hotkey stays unregistered.
@@ -657,6 +669,10 @@ fn save_settings(app: AppHandle, state: Shared, settings: Settings) -> Result<Se
     }
     settings.save().map_err(|e| e.to_string())?;
     *state.settings.write().unwrap() = settings.clone();
+    if settings.cleanup_model != old.cleanup_model {
+        let state = state.inner().clone();
+        std::thread::spawn(move || load_llm(&state));
+    }
     if settings.stt_device != old.stt_device {
         let state = state.inner().clone();
         std::thread::spawn(move || load_stt(&state));
@@ -701,6 +717,34 @@ fn set_hotkey_capture(app: AppHandle, state: Shared, active: bool) -> Result<(),
     } else {
         apply_hotkey(&app, &state, &hotkey).map_err(|e| e.to_string())
     }
+}
+
+#[tauri::command]
+fn installed_cleanup_models() -> Vec<models::CleanupModel> {
+    use models::CleanupModel::*;
+    [Eloq, Qwen, Gemma].into_iter().filter(|m| m.installed()).collect()
+}
+
+#[tauri::command]
+async fn download_cleanup_model(app: AppHandle, state: Shared<'_>, model: models::CleanupModel) -> Result<(), String> {
+    static DOWNLOAD: Mutex<()> = Mutex::new(());
+    let state = state.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let _guard = DOWNLOAD.try_lock().map_err(|_| "A cleanup download is in progress".to_string())?;
+        if !model.installed() {
+            let mut last = Instant::now();
+            models::download(model.file().into_iter().collect(), |_, downloaded, total| {
+                if last.elapsed().as_millis() >= 150 || downloaded == total {
+                    let _ = app.emit("cleanup-progress", json!({ "model": model, "downloaded": downloaded, "total": total }));
+                    last = Instant::now();
+                }
+            }).map_err(|e| format!("{e:#}"))?;
+        }
+        if state.settings.read().unwrap().cleanup_model == model {
+            load_llm(&state);
+        }
+        Ok(())
+    }).await.map_err(|e| e.to_string())?
 }
 
 #[tauri::command]

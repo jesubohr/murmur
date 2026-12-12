@@ -41,6 +41,7 @@
       "icons/icon.ico"
     ],
     "resources": {
+      "resources/llama/": "llama/",
       "resources/eloq/": "eloq/",
       "dml/DirectML.dll": "DirectML.dll"
     },

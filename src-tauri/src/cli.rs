@@ -54,7 +54,7 @@ fn test(files: &[String], eloq_dir: &Path, device: &Option<String>, use_llm: boo
     let stt_load_ms = started.elapsed().as_millis();
 
     let started = Instant::now();
-    let mut llm = if use_llm { Some(Llm::start(eloq_dir)?) } else { None };
+    let mut llm = if use_llm { Some(Llm::start(eloq_dir, settings.cleanup_model)?) } else { None };
     let llm_start_ms = started.elapsed().as_millis();
 
     let mut clips = vec![];

@@ -105,7 +105,67 @@
     cleanup: $("#cleanup-toggle"),
   };
 
+  const models = {
+    eloq: ["Eloq", "Included with Murmur"],
+    qwen: ["Qwen3 4B Instruct", "2.5 GB"],
+    gemma: ["Gemma 3 1B", "806 MB"],
+  };
+  let installed = ["eloq"];
+  let downloading = null;
+  const modelMessage = $("#cleanup-message");
+
+  function renderModels() {
+    if (!draft) return;
+    const rows = Object.entries(models).map(([id, [name, size]]) => {
+      const row = el("div", { className: "row" });
+      const detail = el("div", { className: "row-text" });
+      const ready = installed.includes(id);
+      const selected = draft.cleanupModel === id;
+      const retry = selected && status?.llm.state === "error";
+      const loading = selected && status?.llm.state === "loading";
+      const description = retry ? status.llm.message : loading ? "Loading" : size;
+      detail.append(el("h3", { textContent: name }), el("p", { textContent: description }));
+      const button = el("button", {
+        className: "btn small",
+        textContent: downloading === id ? "Downloading" : !ready ? "Download" : retry ? "Retry" : selected ? "Selected" : "Use",
+        disabled: ready ? selected && !retry : !!downloading,
+      });
+      button.dataset.model = id;
+      button.setAttribute("aria-label", button.textContent + " " + name);
+      button.onclick = async () => {
+        modelMessage.textContent = "";
+        if (ready && !retry) {
+          change({ cleanupModel: id });
+          renderModels();
+          return;
+        }
+        downloading = id;
+        renderModels();
+        try {
+          await invoke("download_cleanup_model", { model: id });
+          installed = await invoke("installed_cleanup_models");
+        } catch (error) {
+          modelMessage.textContent = String(error);
+        } finally {
+          downloading = null;
+          renderModels();
+        }
+      };
+      row.append(detail, button);
+      return row;
+    });
+    $("#cleanup-models").replaceChildren(...rows);
+  }
+
+  listen("cleanup-progress", ({ payload }) => {
+    if (payload.model !== downloading) return;
+    modelMessage.textContent = "";
+    $(`#cleanup-models button[data-model="${downloading}"]`).textContent =
+      Math.floor(100 * payload.downloaded / payload.total) + "%";
+  });
+
   function renderSettings() {
+    renderModels();
     renderMic();
     controls.paste.value = draft.pasteMode;
     controls.sounds.checked = draft.sounds;
@@ -381,7 +441,8 @@
 
   function renderStatus() {
     renderRow("#stt-row", status.stt, `Parakeet v3 · ${status.sttDeviceActive}`);
-    renderRow("#llm-row", status.llm, `Eloq · ${status.llmDevice}`);
+    renderModels();
+    renderRow("#llm-row", status.llm, `${models[draft?.cleanupModel ?? "eloq"][0]} · ${status.llmDevice}`);
     $("#downloads").hidden = !status.modelsMissing;
     if (!status.modelsMissing) {
       progressList.replaceChildren();
@@ -775,11 +836,12 @@
   (async () => {
     try {
       let initialSettings;
-      [initialSettings, status, devices, entries] = await Promise.all([
+      [initialSettings, status, devices, entries, installed] = await Promise.all([
         invoke("get_settings"),
         invoke("get_status"),
         invoke("list_input_devices"),
         invoke("get_history", { limit: 200 }),
+        invoke("installed_cleanup_models"),
       ]);
       apply(initialSettings);
       fileCleanup.checked = initialSettings.cleanupEnabled;
