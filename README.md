@@ -9,7 +9,7 @@ https://github.com/user-attachments/assets/92e044a7-1013-4eb3-a006-fe1544a38dc2
 
 1. Download `Murmur_x.y.z_x64-setup.exe` from the [Releases page](https://github.com/jesubohr/murmur/releases/latest) and run it. The installer is not signed, so Windows can show "Windows protected your PC". Click **More info**, then **Run anyway**. You do not need administrator rights.
 2. Start Murmur. It opens in the system tray (the small icons near the clock).
-3. On the first start, Murmur downloads its models. Models are files that let AI software do a task, such as recognizing speech. Murmur needs two models, and the download is about 3.2 GB. After the download, you can dictate without an internet connection.
+3. Murmur downloads about 670 MB of speech recognition files on first use. The installer includes Eloq for offline cleanup.
 4. Click into any text box, such as an email, a chat, or a document.
 5. Hold `Ctrl+Shift+Space`, speak, and release the keys. Your text appears in the text box.
 
@@ -52,7 +52,7 @@ Murmur works in three steps:
 
 1. **Listen.** Murmur records your voice from the microphone.
 2. **Write.** A speech recognition model turns the recording into text. Murmur uses NVIDIA Parakeet TDT 0.6B v3. It supports English, Spanish, and 23 more languages.
-3. **Clean up.** A small language model fixes the text. A language model is a program that is trained on large amounts of text, so it can work with words. Murmur uses Qwen3 4B Instruct 2507. Then Murmur pastes the result.
+3. **Clean up.** Eloq edits your transcript on the CPU. Murmur then pastes the result.
 
 Both models run **locally**. This means they run on your computer, not on a server on the internet. Your audio and your text stay private.
 
@@ -67,9 +67,9 @@ When you speak, you say "um", repeat words, and change your mind. Murmur fixes t
 - It fixes grammar and punctuation.
 - It writes spoken forms the written way. "github dot com" becomes `github.com`, and "five hundred megabytes" becomes `500 MB`.
 - It fixes the casing of technical terms (JavaScript, PostgreSQL, macOS).
-- It turns dictated lists into lists.
+- It can format spoken dates, amounts, and addresses.
 - It turns "new line" and "new paragraph" into line breaks.
-- Spanish stays Spanish.
+- Murmur detects Spanish using common words and uses the experimental Spanish pack for light cleanup.
 - It cleans up questions and commands without answering them.
 
 If cleanup fails, you get the raw transcript. The raw transcript is the text exactly as the speech recognition wrote it.
@@ -93,9 +93,9 @@ Open Settings from the tray icon.
 
 Settings are stored in `%APPDATA%\com.murmur.app\settings.json`. History is stored in `%APPDATA%\com.murmur.app\history.jsonl`.
 
-- **Models**: `%APPDATA%\com.murmur.app\models`. Murmur downloads them on first run if they are missing (about 3.2 GB).
-- **Cache**: `%APPDATA%\com.murmur.app\cache`. These saved files help Murmur start faster. They include speech processing data (about 650 MB) and language model data (about 170 MB). The file `llama-device.json` stores the graphics card choice for text cleanup. Murmur rebuilds these files on the next start if you delete them.
-- **Logs**: `%LOCALAPPDATA%\com.murmur.app\logs` (`murmur.log` and `llama-server.log`). `murmur.log` has millisecond timestamps (UTC). Murmur cuts it at 1 MB on start.
+- **Speech model**: Murmur saves Parakeet in %APPDATA%\com.murmur.app\models\parakeet.
+- **Cache**: Murmur stores speech processing data in %APPDATA%\com.murmur.app\cache.
+- **Logs**: `%LOCALAPPDATA%\com.murmur.app\logs` (`murmur.log`). `murmur.log` has millisecond timestamps (UTC). Murmur cuts it at 1 MB on start.
 
 ## Limits ⚠️
 
@@ -109,15 +109,15 @@ Settings are stored in `%APPDATA%\com.murmur.app\settings.json`. History is stor
 
 This part is for people who build, test, or change Murmur.
 
-Pipeline: hotkey, microphone, 16 kHz mono, speech to text (NVIDIA Parakeet TDT 0.6B v3, int8 ONNX, English, Spanish and 23 more languages), cleanup with a local LLM (Qwen3 4B Instruct 2507 through llama.cpp and Vulkan), paste.
+Pipeline: hotkey, microphone, 16 kHz mono, speech to text (NVIDIA Parakeet TDT 0.6B v3, int8 ONNX, English, Spanish and 23 more languages), cleanup with Eloq on the CPU, paste.
 
 ## Rebuild
 
-Needs Rust (MSVC), Node.js, and Visual Studio Build Tools.
+Needs Python 3.11 or newer with pip, Rust (MSVC), Node.js, and Visual Studio Build Tools.
 
 ```
 npm install
-powershell -File tools/fetch_binaries.ps1     # llama.cpp and DirectML, use -Force to download again
+powershell -File tools/fetch_binaries.ps1     # Eloq and DirectML, use -Force to download again
 npx tauri build          # NSIS installer: src-tauri/target/release/bundle/nsis/
 ```
 
@@ -126,10 +126,10 @@ Install per user: `Murmur_0.1.0_x64-setup.exe /S`. The app goes to `%LOCALAPPDAT
 ## Release
 
 1. Set the same new version in `package.json`, `src-tauri/Cargo.toml`, and `src-tauri/tauri.conf.json`.
-2. Commit, then push a tag: `git tag v0.2.0 && git push origin v0.2.0`.
+2. Commit, then push a tag: `git tag v0.3.0 && git push origin v0.3.0`.
 3. `.github/workflows/release.yml` builds the installer and attaches it to a draft release. Write the notes and publish the draft on GitHub.
 
-`src-tauri/resources/llama` holds `llama-server.exe` and its DLLs (llama.cpp b11741, Vulkan). `src-tauri/dml/DirectML.dll` (version 1.15.4) is shipped next to `murmur.exe`; the system copy of DirectML is too old. Both folders are not in the repository. `tools/fetch_binaries.ps1` downloads them and checks their SHA256.
+The fetch script verifies the Python, Eloq, and DirectML archives and installs the Python dependencies into the app resources. End users do not need Python.
 
 Regenerate the icon: `powershell -File tools/make_icon.ps1 -Out tools/app-icon.png`, then `npx tauri icon tools/app-icon.png` (delete the extra mobile folders it creates).
 
@@ -149,10 +149,10 @@ murmur.exe --bench clip.wav [--out result.json]     # encoder on CPU and on the 
 
 ## Design notes
 
-- **STT**: `ort` 2.0.0-rc.12 with the DirectML provider on the DXGI adapter with the most dedicated memory (the RX 6600). The mel preprocessor and the small decoder run on the CPU. DirectML recompiles the encoder for every new input length and keeps only one compiled shape, so on the GPU the encoder always gets 1024 frames (padded), and longer audio is split at the quietest point into chunks of at most 9.5 s. On the CPU, audio longer than 60 s is split the same way. Audio files are decoded with `symphonia`. The cleanup gets long transcripts in parts of at most 1200 characters, because the LLM context is 4096 tokens.
-- **LLM**: `llama-server.exe` on an available local port, `-ngl 99 -c 4096 -np 1`, device chosen by matching the DXGI adapter name against `--list-devices`. It runs without a console window inside a Windows Job Object with `KILL_ON_JOB_CLOSE`, so it never survives Murmur, even after a crash.
-- **Start**: `main` starts the logger first. When the models exist and no other Murmur runs (named mutex), the models load before Tauri builds its windows. The Settings window is created when it is first opened. The saved encoder graph and the saved LLM prompt (llama-server `--slot-save-path`) make later starts faster.
-- **Threads**: the hotkey handler only sends messages. One worker thread owns the recording state machine; STT and LLM run on separate threads.
+- **STT**: `ort` 2.0.0-rc.12 with the DirectML provider on the DXGI adapter with the most dedicated memory (the RX 6600). The mel preprocessor and the small decoder run on the CPU. DirectML recompiles the encoder for every new input length and keeps only one compiled shape, so on the GPU the encoder always gets 1024 frames (padded), and longer audio is split at the quietest point into chunks of at most 9.5 s. On the CPU, audio longer than 60 s is split the same way. Audio files are decoded with `symphonia`. The cleanup gets long transcripts in parts of at most 1200 characters.
+- **Cleanup**: Murmur starts the bundled Eloq process and sends JSON Lines through private pipes. Eloq uses style 0.5, the configured vocabulary, and the English or Spanish editor. A Windows job ends the process when Murmur exits.
+- **Start**: `main` starts the logger first. When the models exist and no other Murmur runs (named mutex), the models load before Tauri builds its windows. The Settings window is created when it is first opened. The saved encoder graph makes later starts faster.
+- **Threads**: the hotkey handler only sends messages. One worker thread owns the recording state machine; STT and Eloq run on separate threads.
 
 ## UI contract (backend to frontend)
 
@@ -199,11 +199,11 @@ Events (to all windows):
 
 | Component | License |
 | --- | --- |
-| [llama.cpp](https://github.com/ggml-org/llama.cpp) (`llama-server`) | MIT |
+| [Python](https://www.python.org/) and [NumPy](https://numpy.org/) | PSF and BSD |
 | [ONNX Runtime](https://github.com/microsoft/onnxruntime) through the [`ort`](https://github.com/pykeio/ort) crate | MIT (ONNX Runtime), MIT or Apache-2.0 (`ort`) |
 | [DirectML](https://www.nuget.org/packages/Microsoft.AI.DirectML/1.15.4) (Microsoft) | Microsoft Software License Terms, which allow redistribution in applications that run on Windows |
 | [NVIDIA Parakeet TDT 0.6B v3](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3) (ONNX conversion by istupakov) | CC-BY-4.0 |
-| [Qwen3-4B-Instruct-2507](https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507) (GGUF conversion by bartowski) | Apache-2.0 |
+| [Eloq](https://github.com/jesubohr/Eloq) | Apache-2.0, see bundled notices |
 
 The models are not part of this repository. Murmur downloads them on first run.
 

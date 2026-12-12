@@ -16,9 +16,9 @@ fn main() -> anyhow::Result<()> {
     let test_mode = args.first().is_some_and(|a| a == "--test" || a == "--bench");
     logger::init(test_mode);
     log::info!("main reached {} ms after process creation", logger::since_process_start_ms());
-    let llama_dir = std::env::current_exe()?.parent().unwrap().join("llama");
+    let eloq_dir = std::env::current_exe()?.parent().unwrap().join("eloq");
     if test_mode {
-        return cli::run(&args, &llama_dir);
+        return cli::run(&args, &eloq_dir);
     }
-    app::run(llama_dir)
+    app::run(eloq_dir)
 }

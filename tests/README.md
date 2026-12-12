@@ -13,7 +13,7 @@ native binaries. Run these commands from the project root. You can also use
 
 For desktop and model checks, install the models through Murmur first.
 The runner uses CPU speech recognition by default. Append `-Device gpu` to
-either pnpm command to exercise DirectML. Cleanup uses the local llama server.
+either pnpm command to exercise DirectML. Cleanup uses the bundled Eloq runtime.
 Run one check at a time. Compare benchmarks on the same machine under similar
 load. The debug build timings help identify changes during development.
 
@@ -25,7 +25,7 @@ the installed models, decodes a WAV without opening the microphone, and
 writes delivery to a file. The check leaves the clipboard alone.
 
 The runner prints the artifact directory and removes the large model cache
-after each run. Inspect `logs/murmur.log`, `logs/llama-server.log`,
+after each run. Inspect `logs/murmur.log`,
 `history.jsonl`, `listening.png`, and `processing.png` for desktop failures.
 The screenshot check detects blank output. Inspect layout and text manually.
 Model and benchmark runs save `report.json` and `bench.json`, respectively.

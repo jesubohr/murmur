@@ -25,15 +25,15 @@
 
   const ready = { state: "ready" };
   const statusVariants = {
-    missing: { stt: { state: "missing", message: "Speech model not downloaded" }, llm: { state: "missing", message: "Cleanup model not downloaded" }, modelsMissing: true },
+    missing: { stt: { state: "missing", message: "Speech model not downloaded" }, llm: ready, modelsMissing: true },
     loading: { stt: ready, llm: { state: "loading" }, modelsMissing: false },
-    error: { stt: ready, llm: { state: "error", message: "Vulkan device lost. Restart Murmur or switch to CPU." }, modelsMissing: false },
+    error: { stt: ready, llm: { state: "error", message: "Eloq could not start. Restart Murmur." }, modelsMissing: false },
   };
   let status = {
     stt: ready,
     llm: ready,
     sttDeviceActive: "DirectML · AMD Radeon RX 6600",
-    llmDevice: "Vulkan · AMD Radeon RX 6600",
+    llmDevice: "CPU",
     modelsMissing: false,
     version: "0.1.0",
     ...statusVariants[params.get("status")],
@@ -76,8 +76,7 @@
 
   function simulateDownload() {
     const files = [
-      { file: "parakeet-tdt-v3.onnx", total: 640e6 },
-      { file: "qwen3-4b-q4_k_m.gguf", total: 2500e6 },
+      { file: "parakeet-tdt-v3.onnx", total: 670e6 },
     ];
     let tick = 0;
     const timer = setInterval(() => {
@@ -86,7 +85,7 @@
         const downloaded = Math.min(f.total, f.total * Math.max(0, (tick - i * 4) / 20));
         emit("download-progress", { file: f.file, downloaded, total: f.total, done: downloaded >= f.total });
       });
-      if (tick >= 28) {
+      if (tick >= 20) {
         clearInterval(timer);
         status = { ...status, stt: ready, llm: ready, modelsMissing: false };
         emit("status-changed", status);

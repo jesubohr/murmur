@@ -5,7 +5,6 @@ use anyhow::Result;
 use serde::Serialize;
 use std::time::Instant;
 
-/// The LLM context holds 4096 tokens and the few-shot prompt uses a big part of it.
 const CLEANUP_CHUNK_CHARS: usize = 1200;
 
 #[derive(Clone, Copy)]
@@ -23,7 +22,6 @@ pub struct Output {
     pub stt_ms: u64,
     pub llm_ms: u64,
     pub total_ms: u64,
-    pub llm_tokens_per_s: f64,
 }
 
 /// Returns `None` when there is nothing to paste (too short, silent or empty).
@@ -56,20 +54,19 @@ pub fn run(stt: &mut Stt, llm: Option<&mut Llm>, settings: &Settings, samples: &
 pub fn polish(llm: Option<&mut Llm>, settings: &Settings, raw: &str, on_progress: impl Fn(f32) -> Result<()>) -> Result<Output> {
     let start = Instant::now();
     let mut cleaned = raw.to_string();
-    let mut speeds = vec![];
+    let mut cleanup_used = false;
     if let (true, Some(llm), true) = (settings.cleanup_enabled, llm, !raw.trim().is_empty()) {
         if only_hesitations(raw) {
-            return Ok(Output { raw: raw.to_string(), cleaned: String::new(), audio_s: 0.0, cleanup_used: true, stt_ms: 0, llm_ms: 0, total_ms: 0, llm_tokens_per_s: 0.0 });
+            return Ok(Output { raw: raw.to_string(), cleaned: String::new(), audio_s: 0.0, cleanup_used: true, stt_ms: 0, llm_ms: 0, total_ms: 0 });
         }
         let parts = split_for_cleanup(raw);
         let mut cleaned_parts = Vec::with_capacity(parts.len());
         for (i, part) in parts.iter().enumerate() {
             on_progress(i as f32 / parts.len() as f32)?;
-            let context = i.checked_sub(1).map(|previous| context_tail(parts[previous]));
-            match llm.cleanup(part, &settings.vocabulary, context) {
+            match llm.cleanup(part, &settings.vocabulary) {
                 Ok(result) => {
-                    speeds.push(result.tokens_per_s);
-                    cleaned_parts.push(result.text);
+                    cleanup_used = true;
+                    cleaned_parts.push(result);
                     continue;
                 }
                 Err(error) => log::warn!("LLM cleanup failed, using the raw text: {error:#}"),
@@ -78,19 +75,12 @@ pub fn polish(llm: Option<&mut Llm>, settings: &Settings, raw: &str, on_progress
         }
         cleaned = cleaned_parts.join("\n\n");
     }
-    let cleanup_used = !speeds.is_empty();
-    let llm_tokens_per_s = speeds.iter().fold(0.0, |total, speed| total + speed) / speeds.len().max(1) as f64;
     let llm_ms = start.elapsed().as_millis() as u64;
 
     for replacement in settings.replacements.iter().filter(|r| !r.from.is_empty()) {
         cleaned = cleaned.replace(&replacement.from, &replacement.to);
     }
-    Ok(Output { raw: raw.to_string(), cleaned, audio_s: 0.0, cleanup_used, stt_ms: 0, llm_ms, total_ms: llm_ms, llm_tokens_per_s })
-}
-
-fn context_tail(text: &str) -> &str {
-    let start = text.char_indices().rev().nth(299).map_or(0, |(i, _)| i);
-    &text[start..]
+    Ok(Output { raw: raw.to_string(), cleaned, audio_s: 0.0, cleanup_used, stt_ms: 0, llm_ms, total_ms: llm_ms })
 }
 
 /// Splits the text into parts of at most `CLEANUP_CHUNK_CHARS` characters, after a sentence end when possible.
@@ -118,14 +108,6 @@ fn only_hesitations(text: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn context_tail_respects_unicode_boundaries() {
-        let text = format!("{} end", "ñ".repeat(300));
-        let tail = context_tail(&text);
-        assert_eq!(tail.chars().count(), 300);
-        assert!(tail.ends_with(" end"));
-    }
 
     #[test]
     fn split_preserves_transcript_at_sentence_boundaries() {

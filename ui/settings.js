@@ -381,7 +381,7 @@
 
   function renderStatus() {
     renderRow("#stt-row", status.stt, `Parakeet v3 · ${status.sttDeviceActive}`);
-    renderRow("#llm-row", status.llm, `Qwen3 4B · ${status.llmDevice}`);
+    renderRow("#llm-row", status.llm, `Eloq · ${status.llmDevice}`);
     $("#downloads").hidden = !status.modelsMissing;
     if (!status.modelsMissing) {
       progressList.replaceChildren();

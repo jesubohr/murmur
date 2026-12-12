@@ -27,6 +27,9 @@ jobs:
 
       - run: npm ci
 
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
       - run: powershell -File tools/fetch_binaries.ps1
 
       - uses: tauri-apps/tauri-action@v0

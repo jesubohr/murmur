@@ -8,7 +8,7 @@ use serde_json::{json, Value};
 use std::{path::Path, time::Instant};
 use windows::Win32::System::Console::{AttachConsole, ATTACH_PARENT_PROCESS};
 
-pub fn run(args: &[String], llama_dir: &Path) -> Result<()> {
+pub fn run(args: &[String], eloq_dir: &Path) -> Result<()> {
     unsafe {
         let _ = AttachConsole(ATTACH_PARENT_PROCESS);
     }
@@ -26,7 +26,7 @@ pub fn run(args: &[String], llama_dir: &Path) -> Result<()> {
     let result = if args[0] == "--bench" {
         bench(&files[0])?
     } else {
-        test(&files, llama_dir, &flag_value("--stt"), !args.iter().any(|a| a == "--no-llm"))?
+        test(&files, eloq_dir, &flag_value("--stt"), !args.iter().any(|a| a == "--no-llm"))?
     };
     let text = serde_json::to_string_pretty(&result)?;
     if let Some(out) = flag_value("--out") {
@@ -36,7 +36,7 @@ pub fn run(args: &[String], llama_dir: &Path) -> Result<()> {
     Ok(())
 }
 
-fn test(files: &[String], llama_dir: &Path, device: &Option<String>, use_llm: bool) -> Result<Value> {
+fn test(files: &[String], eloq_dir: &Path, device: &Option<String>, use_llm: bool) -> Result<Value> {
     let mut settings = Settings::load();
     if let Some(device) = device {
         settings.stt_device = device.clone();
@@ -54,7 +54,7 @@ fn test(files: &[String], llama_dir: &Path, device: &Option<String>, use_llm: bo
     let stt_load_ms = started.elapsed().as_millis();
 
     let started = Instant::now();
-    let mut llm = if use_llm { Some(Llm::start(llama_dir)?) } else { None };
+    let mut llm = if use_llm { Some(Llm::start(eloq_dir)?) } else { None };
     let llm_start_ms = started.elapsed().as_millis();
 
     let mut clips = vec![];

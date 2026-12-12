@@ -1,6 +1,6 @@
 //! Model files: where they live and how to download them.
 
-use crate::{llm::MODEL_FILE, settings};
+use crate::settings;
 use anyhow::{bail, Result};
 use std::{
     fs::{self, File},
@@ -22,10 +22,6 @@ pub fn parakeet_dir() -> PathBuf {
 fn all_files() -> Vec<ModelFile> {
     let parakeet = |name: &str| ModelFile { path: parakeet_dir().join(name), url: format!("{PARAKEET_URL}/{name}") };
     vec![
-        ModelFile {
-            path: settings::models_dir().join(MODEL_FILE),
-            url: format!("https://huggingface.co/bartowski/Qwen_Qwen3-4B-Instruct-2507-GGUF/resolve/main/{MODEL_FILE}"),
-        },
         parakeet("encoder-model.int8.onnx"),
         parakeet("decoder_joint-model.int8.onnx"),
         parakeet("nemo128.onnx"),

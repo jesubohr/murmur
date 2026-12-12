@@ -115,7 +115,7 @@
         <h2 id="privacy-h" data-r>Your voice stays on your PC</h2>
         <p class="lead" data-r style="--i:1">Murmur runs two AI models on your computer. One turns speech into text. One cleans the text up. Your voice and your words never leave your PC.</p>
         <dl class="facts">
-          <div data-r style="--i:2"><dt>About 3.2 GB</dt><dd>Murmur downloads its two models on the first start. After that you can dictate without an internet connection.</dd></div>
+          <div data-r style="--i:2"><dt>About 670 MB</dt><dd>Murmur downloads its speech model on the first start. After that you can dictate without an internet connection.</dd></div>
           <div data-r style="--i:3"><dt>25 languages</dt><dd>English, Spanish and 23 more.</dd></div>
           <div data-r style="--i:4"><dt>Free</dt><dd>The source is on GitHub under the MIT license.</dd></div>
         </dl>
@@ -131,17 +131,17 @@
             </div>
             <div class="u-row">
               <span class="u-state" data-for="llm" data-state="missing" aria-hidden="true"></span>
-              <div class="u-text"><p class="u-t">Text cleanup</p><p class="u-s" data-s="llm">Cleanup model not downloaded</p></div>
+              <div class="u-text"><p class="u-t">Text cleanup</p><p class="u-s" data-s="llm">Eloq included</p></div>
               <span class="u-label" data-l="llm">Missing</span>
             </div>
             <div class="u-downloads" id="dl-box">
               <div class="u-row">
-                <div class="u-text"><p class="u-t">Models are missing</p><p class="u-s">Murmur needs to download its speech and cleanup models before it can transcribe.</p></div>
+                <div class="u-text"><p class="u-t">Models are missing</p><p class="u-s">Murmur needs to download its speech model before it can transcribe.</p></div>
                 <button class="u-btn primary" type="button" id="dl-btn" hidden>Download models</button>
               </div>
               <ul class="u-progress" id="dl-list" hidden>
-                <li><div class="u-meta"><span class="u-name">Speech recognition model</span><span data-pct="0">0%</span></div><div class="u-track"><div class="u-fill" data-fill="0"></div></div></li>
-                <li><div class="u-meta"><span class="u-name">Cleanup model</span><span data-pct="1">0%</span></div><div class="u-track"><div class="u-fill" data-fill="1"></div></div></li>
+                <li><div class="u-meta"><span class="u-name">Speech encoder</span><span data-pct="0">0%</span></div><div class="u-track"><div class="u-fill" data-fill="0"></div></div></li>
+                <li><div class="u-meta"><span class="u-name">Speech decoder</span><span data-pct="1">0%</span></div><div class="u-track"><div class="u-fill" data-fill="1"></div></div></li>
               </ul>
             </div>
           </div>
@@ -275,7 +275,7 @@
         <div class="how-view" data-view="2">
           <div class="pill" data-pill="busy" data-label="Polishing"></div>
           <div class="u-group u-pad"><p class="u-tag">You said</p><p class="u-body u-dim">um so the meeting is moved to thursday at three p m and uh please bring the ack me report</p><p class="u-tag accent">Murmur writes</p><p class="u-body">The meeting is moved to Thursday at 3 PM. Please bring the Acme report.</p></div>
-          <p class="u-help">Qwen3 4B Instruct 2507, a small language model, fixes the text.</p>
+          <p class="u-help">Eloq cleans up your text on the CPU.</p>
         </div>
         <div class="how-view" data-view="3">
           <div class="pill" data-pill="done"></div>
@@ -305,7 +305,7 @@
     <div class="faq-row"><h2 id="faq-h" data-r>Questions</h2></div>
     <div class="faq-row" data-r>
       <h3>What does the first start download?</h3>
-      <p>Two models, about 3.2 GB in total: NVIDIA Parakeet TDT 0.6B v3 for speech and Qwen3 4B Instruct 2507 for cleanup. They are saved in <code>%APPDATA%\com.murmur.app\models</code>. After that, dictation works without an internet connection. The first start after an install loads the models and builds a cache, which takes about 10 seconds. Later starts take about 3 seconds.</p>
+      <p>Murmur downloads NVIDIA Parakeet TDT 0.6B v3 for speech recognition (about 670 MB). The installer includes Eloq for offline cleanup.</p>
     </div>
     <div class="faq-row" data-r>
       <h3>Which platforms does Murmur support?</h3>
@@ -313,7 +313,7 @@
     </div>
     <div class="faq-row" data-r>
       <h3>What hardware does it need?</h3>
-      <p>Murmur can use your graphics card (GPU) to work faster. If you have no suitable GPU, you can set speech recognition to use the processor (CPU) in Settings. Settings also shows which device the cleanup model uses. There is no published minimum specification yet, and the models need about 3.2 GB of disk space.</p>
+      <p>Murmur can use your graphics card (GPU) to work faster. If you have no suitable GPU, you can set speech recognition to use the processor (CPU) in Settings. Settings also shows which device the cleanup model uses. There is no published minimum specification yet, and the speech model needs about 670 MB of disk space.</p>
     </div>
     <div class="faq-row" data-r>
       <h3>Does anything leave my computer?</h3>
@@ -347,7 +347,7 @@
       <span class="or">or</span>
       <a class="btn quiet" href="https://github.com/jesubohr/murmur">View source</a>
     </div>
-    <p class="small" data-r style="--i:2">Free and MIT licensed. Currently supports Windows; macOS and Linux support is planned. The installer arrives when the first release is published. The first start then downloads about 3.2 GB of models.</p>
+    <p class="small" data-r style="--i:2">Free and MIT licensed. Currently supports Windows; macOS and Linux support is planned. The first start then downloads about 670 MB of speech files.</p>
   </div>
 </section>
 </main>

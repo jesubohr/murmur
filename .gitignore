@@ -4,6 +4,7 @@ src-tauri/gen/schemas/
 
 # Third-party binaries (tools/fetch_binaries.ps1)
 src-tauri/resources/llama/
+src-tauri/resources/eloq/
 src-tauri/dml/
 
 # Local test output and screenshots

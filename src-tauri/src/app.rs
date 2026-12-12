@@ -78,14 +78,14 @@ pub struct App {
     hotkey_capture: AtomicBool,
     downloading: AtomicBool,
     cancel_file: AtomicBool,
-    llama_dir: PathBuf,
+    eloq_dir: PathBuf,
     /// Set in `setup`. The engines can start earlier and then only update the status without events.
     handle: OnceLock<AppHandle>,
 }
 
 type Shared<'a> = State<'a, Arc<App>>;
 
-pub fn run(llama_dir: PathBuf) -> Result<()> {
+pub fn run(eloq_dir: PathBuf) -> Result<()> {
     let mut context = tauri::generate_context!();
     if let Some(dir) = settings::test_dir() {
         anyhow::ensure!(dir.is_absolute() && Settings::exists(), "Test profile needs an absolute path and settings.json");
@@ -115,7 +115,7 @@ pub fn run(llama_dir: PathBuf) -> Result<()> {
         hotkey_capture: AtomicBool::new(false),
         downloading: AtomicBool::new(false),
         cancel_file: AtomicBool::new(false),
-        llama_dir,
+        eloq_dir,
         handle: OnceLock::new(),
     });
 
@@ -555,8 +555,8 @@ fn download(app: &AppHandle, state: &Arc<App>) -> bool {
         return false;
     }
     set_status(state, |s| {
-        s.stt = component("missing", "Downloading models");
-        s.llm = component("missing", "Downloading models");
+        s.stt = component("missing", "Downloading speech model");
+        s.llm = component("loading", "Waiting for speech model");
     });
     let mut last_emit = Instant::now() - Duration::from_secs(1);
     let result = models::download_missing(|file, downloaded, total| {
@@ -611,10 +611,10 @@ fn load_stt(state: &Arc<App>) {
 
 fn load_llm(state: &Arc<App>) {
     set_status(state, |s| s.llm = component("loading", ""));
-    match Llm::start(&state.llama_dir) {
+    match Llm::start(&state.eloq_dir) {
         Ok(llm) => {
             log::info!("LLM ready, {} ms after main", logger::since_main_ms());
-            let device = llm.device.clone();
+            let device = "CPU".to_string();
             *state.llm.lock().unwrap() = Some(llm);
             set_status(state, |s| {
                 s.llm = component("ready", "");
@@ -622,7 +622,7 @@ fn load_llm(state: &Arc<App>) {
             });
         }
         Err(error) => {
-            log::error!("llama-server failed to start: {error:#}");
+            log::error!("Eloq failed to start: {error:#}");
             set_status(state, |s| s.llm = component("error", &format!("{error:#}")));
         }
     }

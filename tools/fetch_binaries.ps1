@@ -1,5 +1,4 @@
-# Downloads the third-party binaries that are not stored in the repository:
-# llama.cpp (llama-server and DLLs) and DirectML. Skips a set that is already present.
+# Fetch the embedded Eloq runtime and DirectML.
 param([switch]$Force)
 $ErrorActionPreference = "Stop"
 $ProgressPreference = "SilentlyContinue"
@@ -7,19 +6,12 @@ $ProgressPreference = "SilentlyContinue"
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 
 $root = Split-Path $PSScriptRoot -Parent
-$llamaDir = Join-Path $root "src-tauri\resources\llama"
+$eloqDir = Join-Path $root "src-tauri\resources\eloq"
 $dmlDir = Join-Path $root "src-tauri\dml"
 
-$llamaUrl = "https://github.com/ggml-org/llama.cpp/releases/download/b11741/llama-b11741-bin-win-vulkan-x64.zip"
-$llamaSha = "1981b9898b68dc6637077d6c618effaa350f5939ee75e9a4d803508708413ab5"
-$llamaFiles = @(
-    "ggml-base.dll", "ggml-cpu-alderlake.dll", "ggml-cpu-cannonlake.dll", "ggml-cpu-cascadelake.dll",
-    "ggml-cpu-cooperlake.dll", "ggml-cpu-haswell.dll", "ggml-cpu-icelake.dll", "ggml-cpu-ivybridge.dll",
-    "ggml-cpu-piledriver.dll", "ggml-cpu-sandybridge.dll", "ggml-cpu-sapphirerapids.dll",
-    "ggml-cpu-skylakex.dll", "ggml-cpu-sse42.dll", "ggml-cpu-x64.dll", "ggml-cpu-zen4.dll",
-    "ggml-vulkan.dll", "ggml.dll", "libomp.dll", "llama-common.dll", "llama-server-impl.dll",
-    "llama-server.exe", "llama.dll", "mtmd.dll"
-)
+$revision = "4f0b555f4ec88e2888abc3a489063e1ecc18cc58"
+$eloqSha = "c4c9b409b8d721780d0f18e972c995a209af466ecf30461e94a23270d5724463"
+$pythonSha = "4acbed6dd1c744b0376e3b1cf57ce906f9dc9e95e68824584c8099a63025a3c3"
 
 $dmlUrl = "https://www.nuget.org/api/v2/package/Microsoft.AI.DirectML/1.15.4"
 $dmlSha = "4e7cb7ddce8cf837a7a75dc029209b520ca0101470fcdf275c1f49736a3615b9"
@@ -52,15 +44,27 @@ function Test-Present($dir, $names) {
 $tmp = Join-Path ([IO.Path]::GetTempPath()) ("murmur-fetch-" + [guid]::NewGuid())
 New-Item -ItemType Directory -Path $tmp | Out-Null
 try {
-    if (Test-Present $llamaDir $llamaFiles) {
-        Write-Host "llama.cpp: already present"
-    } else {
-        $zip = Get-Archive $llamaUrl $llamaSha $tmp
-        New-Item -ItemType Directory -Force -Path $llamaDir | Out-Null
-        $entries = @{}
-        foreach ($f in $llamaFiles) { $entries[$f] = Join-Path $llamaDir $f }
-        Expand-Entries $zip $entries
-        Write-Host "llama.cpp: $($llamaFiles.Count) files in $llamaDir"
+    if ($Force -or !(Test-Path "$eloqDir\$revision.ready")) {
+        $zip = Get-Archive "https://www.python.org/ftp/python/3.12.10/python-3.12.10-embed-amd64.zip" $pythonSha $tmp
+        $runtime = Join-Path $tmp "runtime"
+        [IO.Compression.ZipFile]::ExtractToDirectory($zip, $runtime)
+        Add-Content "$runtime\python312._pth" "Lib" -Encoding ASCII
+        $zip = Get-Archive "https://codeload.github.com/jesubohr/Eloq/zip/$revision" $eloqSha $tmp
+        [IO.Compression.ZipFile]::ExtractToDirectory($zip, $tmp)
+        $source = Join-Path $tmp "Eloq-$revision"
+        python -m pip wheel --no-deps --wheel-dir $tmp $source
+        if ($LASTEXITCODE) { throw "Eloq wheel build failed" }
+        $wheel = (Get-ChildItem "$tmp\eloq-*.whl").FullName
+        python -m pip install --target "$runtime\Lib" --no-compile --only-binary=:all: --platform win_amd64 --python-version 3.12 --implementation cp --abi cp312 $wheel numpy==2.2.6 onnxruntime==1.23.2
+        if ($LASTEXITCODE) { throw "Eloq installation failed" }
+        Copy-Item "$source\packs\es.zip" "$runtime\es-beac054a8fcb.zip"
+        Copy-Item "$source\packs\NOTICE.md" "$runtime\Spanish-NOTICE.md"
+        $env:ELOQ_PACK_DIR = $runtime
+        & "$runtime\python.exe" -m eloq --language es "hola como estas"
+        if ($LASTEXITCODE) { throw "Eloq smoke test failed" }
+        New-Item -ItemType File -Path "$runtime\$revision.ready" | Out-Null
+        if (Test-Path $eloqDir) { Remove-Item -LiteralPath $eloqDir -Recurse -Force }
+        Move-Item -LiteralPath $runtime -Destination $eloqDir
     }
 
     if (Test-Present $dmlDir @("DirectML.dll")) {
