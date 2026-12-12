@@ -1,0 +1,137 @@
+{
+  "clips": [
+    {
+      "file": "tests/audio/01_user_example.wav",
+      "result": {
+        "audio_s": 7.054999828338623,
+        "cleaned": "M. Let's do this first and then I don't know. Put these things here to to MHM be able to have good.",
+        "cleanup_used": false,
+        "llm_ms": 0,
+        "llm_tokens_per_s": 0.0,
+        "raw": "M. Let's do this first and then I don't know. Put these things here to to MHM be able to have good.",
+        "stt_ms": 213,
+        "total_ms": 213
+      }
+    },
+    {
+      "file": "tests/audio/02_github_env.wav",
+      "result": {
+        "audio_s": 5.03000020980835,
+        "cleaned": "Go to gethub.com slash my repo and um open the.env file",
+        "cleanup_used": false,
+        "llm_ms": 0,
+        "llm_tokens_per_s": 0.0,
+        "raw": "Go to gethub.com slash my repo and um open the.env file",
+        "stt_ms": 185,
+        "total_ms": 185
+      }
+    },
+    {
+      "file": "tests/audio/03_email.wav",
+      "result": {
+        "audio_s": 3.0350000858306885,
+        "cleaned": "A send it to John at gmail.com",
+        "cleanup_used": false,
+        "llm_ms": 0,
+        "llm_tokens_per_s": 0.0,
+        "raw": "A send it to John at gmail.com",
+        "stt_ms": 177,
+        "total_ms": 177
+      }
+    },
+    {
+      "file": "tests/audio/04_question.wav",
+      "result": {
+        "audio_s": 2.5450000762939453,
+        "cleaned": "Um what is the capital of France?",
+        "cleanup_used": false,
+        "llm_ms": 0,
+        "llm_tokens_per_s": 0.0,
+        "raw": "Um what is the capital of France?",
+        "stt_ms": 170,
+        "total_ms": 170
+      }
+    },
+    {
+      "file": "tests/audio/05_correction.wav",
+      "result": {
+        "audio_s": 8.614999771118164,
+        "cleaned": "So the meeting is at 5, no wait, at 6 on Friday, and you know it should take about 500 megabytes of disk space.",
+        "cleanup_used": false,
+        "llm_ms": 0,
+        "llm_tokens_per_s": 0.0,
+        "raw": "So the meeting is at 5, no wait, at 6 on Friday, and you know it should take about 500 megabytes of disk space.",
+        "stt_ms": 200,
+        "total_ms": 200
+      }
+    },
+    {
+      "file": "tests/audio/06_list.wav",
+      "result": {
+        "audio_s": 5.835000038146973,
+        "cleaned": "Uh we need to buy milk, eggs, and bread. New line also call the dentist.",
+        "cleanup_used": false,
+        "llm_ms": 0,
+        "llm_tokens_per_s": 0.0,
+        "raw": "Uh we need to buy milk, eggs, and bread. New line also call the dentist.",
+        "stt_ms": 202,
+        "total_ms": 202
+      }
+    },
+    {
+      "file": "tests/audio/07_tech.wav",
+      "result": {
+        "audio_s": 8.0,
+        "cleaned": "So I use TypeScript and PostgresQL with Cuba Ernets. Um, on my Mac OS machine with AGPU.",
+        "cleanup_used": false,
+        "llm_ms": 0,
+        "llm_tokens_per_s": 0.0,
+        "raw": "So I use TypeScript and PostgresQL with Cuba Ernets. Um, on my Mac OS machine with AGPU.",
+        "stt_ms": 208,
+        "total_ms": 208
+      }
+    },
+    {
+      "file": "tests/audio/08_command.wav",
+      "result": {
+        "audio_s": 3.890000104904175,
+        "cleaned": "Write me an email to my boss saying I will be late tomorrow.",
+        "cleanup_used": false,
+        "llm_ms": 0,
+        "llm_tokens_per_s": 0.0,
+        "raw": "Write me an email to my boss saying I will be late tomorrow.",
+        "stt_ms": 192,
+        "total_ms": 192
+      }
+    },
+    {
+      "file": "tests/audio/09_spanish.wav",
+      "result": {
+        "audio_s": 7.815000057220459,
+        "cleaned": "Ebueno Osina Cisit o Kami and V SL informed eventas ma plus or minus anna por la ma plus or minus anna.",
+        "cleanup_used": false,
+        "llm_ms": 0,
+        "llm_tokens_per_s": 0.0,
+        "raw": "Ebueno Osina Cisit o Kami and V SL informed eventas ma plus or minus anna por la ma plus or minus anna.",
+        "stt_ms": 209,
+        "total_ms": 209
+      }
+    },
+    {
+      "file": "tests/audio/12_spanish_q.wav",
+      "result": {
+        "audio_s": 4.079999923706055,
+        "cleaned": "Equa LES La capital de Spa plus or minus A",
+        "cleanup_used": false,
+        "llm_ms": 0,
+        "llm_tokens_per_s": 0.0,
+        "raw": "Equa LES La capital de Spa plus or minus A",
+        "stt_ms": 168,
+        "total_ms": 168
+      }
+    }
+  ],
+  "llm_start_ms": 0,
+  "stt_device": "DirectML · AMD Radeon RX 6600",
+  "stt_load_and_warmup_ms": 6547
+}
