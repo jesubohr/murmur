@@ -4,7 +4,11 @@
   "private": true,
   "license": "MIT",
   "scripts": {
-    "tauri": "tauri"
+    "tauri": "tauri",
+    "test": "cargo test --manifest-path src-tauri/Cargo.toml --locked",
+    "test:e2e": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File tools/verify.ps1",
+    "test:models": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File tools/verify.ps1 -Models",
+    "bench": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File tools/verify.ps1 -Benchmark"
   },
   "devDependencies": {
     "@tauri-apps/cli": "^2"

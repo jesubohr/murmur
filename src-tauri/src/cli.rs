@@ -42,9 +42,15 @@ fn test(files: &[String], llama_dir: &Path, device: &Option<String>, use_llm: bo
         settings.stt_device = device.clone();
     }
 
+    let audio: Vec<_> = files.iter().map(|file| Path::new(file).is_file()).collect();
     let started = Instant::now();
-    let mut stt = Stt::load(&models::parakeet_dir(), &settings.stt_device)?;
-    stt.warm_up()?;
+    let mut stt = if audio.contains(&true) {
+        let mut model = Stt::load(&models::parakeet_dir(), &settings.stt_device)?;
+        model.warm_up()?;
+        Some(model)
+    } else {
+        None
+    };
     let stt_load_ms = started.elapsed().as_millis();
 
     let started = Instant::now();
@@ -52,18 +58,19 @@ fn test(files: &[String], llama_dir: &Path, device: &Option<String>, use_llm: bo
     let llm_start_ms = started.elapsed().as_millis();
 
     let mut clips = vec![];
-    for file in files {
+    for (file, is_audio) in files.iter().zip(audio) {
         // Anything that is not an audio file is used as a typed transcript, which skips the speech model.
-        let output = if Path::new(file).is_file() {
+        let output = if is_audio {
             let samples = audio::read_file(Path::new(file))?;
-            pipeline::run(&mut stt, llm.as_mut(), &settings, &samples, |_, _| Ok(()))?
+            let model = stt.as_mut().expect("audio inputs require a speech model");
+            pipeline::run(model, llm.as_mut(), &settings, &samples, |_, _| Ok(()))?
         } else {
             Some(pipeline::polish(llm.as_mut(), &settings, file, |_| Ok(()))?)
         };
         clips.push(json!({ "file": file, "result": output }));
     }
     Ok(json!({
-        "stt_device": stt.device_label,
+        "stt_device": stt.map(|model| model.device_label),
         "stt_load_and_warmup_ms": stt_load_ms,
         "llm_start_ms": llm_start_ms,
         "clips": clips,
@@ -98,4 +105,16 @@ fn bench(file: &str) -> Result<Value> {
         }));
     }
     Ok(json!(runs))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn typed_input_skips_speech_model() {
+        let result = test(&["A typed question?".into()], Path::new("."), &None, false).unwrap();
+        assert!(result["stt_device"].is_null());
+        assert_eq!(result["clips"][0]["result"]["raw"], "A typed question?");
+    }
 }

@@ -9,17 +9,31 @@ use std::{
 
 const APP_ID: &str = "com.murmur.app";
 
+pub fn test_dir() -> Option<PathBuf> {
+    if cfg!(debug_assertions) {
+        return std::env::var_os("MURMUR_TEST_DIR").map(PathBuf::from);
+    }
+    None
+}
+
 /// `%APPDATA%\com.murmur.app`: settings, history and models.
 pub fn app_dir() -> PathBuf {
-    PathBuf::from(std::env::var("APPDATA").unwrap_or_default()).join(APP_ID)
+    test_dir().unwrap_or_else(default_dir)
+}
+
+fn default_dir() -> PathBuf {
+    PathBuf::from(std::env::var_os("APPDATA").unwrap_or_default()).join(APP_ID)
 }
 
 pub fn models_dir() -> PathBuf {
-    app_dir().join("models")
+    default_dir().join("models")
 }
 
 /// `%LOCALAPPDATA%\com.murmur.app\logs`
 pub fn log_dir() -> PathBuf {
+    if let Some(dir) = test_dir() {
+        return dir.join("logs");
+    }
     PathBuf::from(std::env::var("LOCALAPPDATA").unwrap_or_default())
         .join(APP_ID)
         .join("logs")

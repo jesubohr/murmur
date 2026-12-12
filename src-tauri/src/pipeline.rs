@@ -136,6 +136,14 @@ mod tests {
     }
 
     #[test]
+    fn split_preserves_long_unbroken_unicode() {
+        let text = "ñ界".repeat(CLEANUP_CHUNK_CHARS + 1);
+        let parts = split_for_cleanup(&text);
+        assert!(parts.iter().all(|part| part.chars().count() <= CLEANUP_CHUNK_CHARS));
+        assert_eq!(parts.concat(), text);
+    }
+
+    #[test]
     fn only_standalone_hesitations_are_empty() {
         assert!(only_hesitations("Um, uh. Mhm!"));
         assert!(!only_hesitations("Say uh"));

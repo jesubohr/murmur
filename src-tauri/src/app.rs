@@ -86,6 +86,13 @@ pub struct App {
 type Shared<'a> = State<'a, Arc<App>>;
 
 pub fn run(llama_dir: PathBuf) -> Result<()> {
+    let mut context = tauri::generate_context!();
+    if let Some(dir) = settings::test_dir() {
+        anyhow::ensure!(dir.is_absolute() && Settings::exists(), "Test profile needs an absolute path and settings.json");
+        anyhow::ensure!(std::env::var_os("MURMUR_FAKE_WAV").is_some(), "Test profile needs MURMUR_FAKE_WAV");
+        anyhow::ensure!(models::missing().is_empty(), "Install the models before testing");
+        context.config_mut().identifier.push_str(".test");
+    }
     let (messages, inbox) = mpsc::channel();
     let first_run = !Settings::exists();
     if first_run {
@@ -172,7 +179,7 @@ pub fn run(llama_dir: PathBuf) -> Result<()> {
             }
             Ok(())
         })
-        .build(tauri::generate_context!())?
+        .build(context)?
         .run(|handle, event| {
             if let RunEvent::Exit = event {
                 handle.state::<Arc<App>>().llm.lock().unwrap().take();
@@ -185,6 +192,9 @@ pub fn run(llama_dir: PathBuf) -> Result<()> {
 
 fn setup_windows(app: &AppHandle) -> tauri::Result<()> {
     let overlay = app.get_webview_window("overlay").expect("overlay window");
+    if settings::test_dir().is_some() {
+        log::info!("Overlay HWND {}", overlay.hwnd()?.0 as isize);
+    }
     overlay.set_ignore_cursor_events(true)?;
     overlay.set_focusable(false)?;
     Ok(())
@@ -273,6 +283,9 @@ fn show_overlay(app: &AppHandle) {
 /// Tells the windows about the pipeline state and shows or hides the overlay.
 /// After "done", "error" and "cancelled" the overlay stays a moment so the UI can show the result.
 fn set_pipeline_state(app: &AppHandle, state: &Arc<App>, stage: &str, message: Option<&str>, mode: Option<&str>) {
+    if settings::test_dir().is_some() {
+        log::info!("Pipeline {stage} {}", mode.unwrap_or_default());
+    }
     let generation = state.overlay_generation.fetch_add(1, Ordering::SeqCst) + 1;
     let _ = app.emit("pipeline-state", json!({ "state": stage, "message": message, "mode": mode }));
     if stage == "idle" {
@@ -463,6 +476,10 @@ fn add_history(app: &AppHandle, output: &pipeline::Output) -> HistoryEntry {
 
 /// Puts the text on the clipboard and, in paste mode, sends Ctrl+V and restores the old clipboard.
 fn deliver(text: &str, paste_mode: &str) -> Result<()> {
+    if let Some(dir) = settings::test_dir() {
+        std::fs::write(dir.join("delivery.txt"), text)?;
+        return Ok(());
+    }
     use enigo::{Direction, Enigo, Key, Keyboard};
     let mut clipboard = arboard::Clipboard::new()?;
     let previous = clipboard.get_text().ok();
@@ -506,7 +523,7 @@ fn set_status(state: &App, update: impl FnOnce(&mut Status)) {
 /// True when the models are present, no other Murmur process runs and this is not a `--quit` call.
 /// Only then it is safe to load the models before the single instance plugin has decided.
 fn can_start_early() -> bool {
-    if std::env::args().any(|a| a == "--quit") || !models::missing().is_empty() {
+    if settings::test_dir().is_some() || std::env::args().any(|a| a == "--quit") || !models::missing().is_empty() {
         return false;
     }
     // The mutex handle stays open until the process ends.
@@ -531,6 +548,9 @@ fn start_engines(state: &Arc<App>) {
 
 /// Downloads the missing models and reports progress. Returns false when it failed.
 fn download(app: &AppHandle, state: &Arc<App>) -> bool {
+    if settings::test_dir().is_some() {
+        return false;
+    }
     if state.downloading.swap(true, Ordering::SeqCst) {
         return false;
     }
@@ -630,7 +650,7 @@ fn save_settings(app: AppHandle, state: Shared, settings: Settings) -> Result<Se
             }
         }
     }
-    if settings.launch_at_login != old.launch_at_login {
+    if settings.launch_at_login != old.launch_at_login && settings::test_dir().is_none() {
         let autolaunch = app.autolaunch();
         let result = if settings.launch_at_login { autolaunch.enable() } else { autolaunch.disable() };
         result.map_err(|e| format!("Launch at login: {e}"))?;

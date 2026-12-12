@@ -133,6 +133,11 @@ Install per user: `Murmur_0.1.0_x64-setup.exe /S`. The app goes to `%LOCALAPPDAT
 
 Regenerate the icon: `powershell -File tools/make_icon.ps1 -Out tools/app-icon.png`, then `npx tauri icon tools/app-icon.png` (delete the extra mobile folders it creates).
 
+## Verification
+
+Run `pnpm test` for the Rust suite. See the [Windows test guide](tests/README.md)
+for isolated desktop tests, model checks, screenshots, and CPU/GPU benchmarks.
+
 ## Test modes (same binary, no window)
 
 ```
@@ -140,7 +145,7 @@ murmur.exe --test clip1.wav "typed transcript" [--stt cpu|gpu] [--no-llm] [--out
 murmur.exe --bench clip.wav [--out result.json]     # encoder on CPU and on the GPU
 ```
 
-`--test` prints raw text, cleaned text and timings as JSON. Log lines go to stderr in these modes. `--test` accepts any audio file that Murmur can read. Arguments that are not files are used as typed transcripts and skip speech to text. `tools/run_tests.sh` runs all clips in `tests/audio` (made by `tests/make_audio.ps1` with Windows SAPI). `tools/text_tests.sh` runs typed transcripts for prompt work. `tools/e2e.ps1` presses the hotkey and reads what arrives in Notepad. It needs `MURMUR_FAKE_WAV=<wav>` in the environment of the running Murmur, which replaces the microphone audio.
+`--test` prints raw text, cleaned text and timings as JSON. Log lines go to stderr in these modes. Murmur treats arguments that do not name existing files as typed transcripts. For typed-only runs, it skips loading the speech model and reports `null` for `stt_device`.
 
 ## Design notes
 
