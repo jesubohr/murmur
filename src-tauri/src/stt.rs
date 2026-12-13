@@ -26,7 +26,49 @@ const CPU_MAX_SAMPLES: usize = 960_000;
 const SPLIT_WINDOW_SAMPLES: usize = 32_000;
 const SPLIT_FRAME_SAMPLES: usize = 800;
 
+mod native;
+
 pub struct Stt {
+    backend: Backend,
+    pub device_label: String,
+}
+
+enum Backend {
+    Parakeet(Parakeet),
+    Native(native::Native),
+}
+
+impl Stt {
+    pub fn load(dir: &Path, device: &str) -> Result<Self> {
+        let model = Parakeet::load(dir, device)?;
+        Ok(Self { device_label: model.device_label.clone(), backend: Backend::Parakeet(model) })
+    }
+
+    pub fn load_model(model: crate::models::SpeechModel, device: &str) -> Result<Self> {
+        if !model.uses_native() {
+            return Self::load(&crate::models::parakeet_dir(), device);
+        }
+        let file = model.file().ok_or_else(|| anyhow!("missing file for speech model {}", model.id()))?;
+        let native = native::Native::load(&file.path, device)?;
+        Ok(Self { device_label: native.device_label.clone(), backend: Backend::Native(native) })
+    }
+
+    pub fn warm_up(&mut self) -> Result<()> {
+        match &mut self.backend {
+            Backend::Parakeet(model) => model.warm_up(),
+            Backend::Native(model) => model.warm_up(),
+        }
+    }
+
+    pub fn transcribe(&mut self, samples: &[f32], on_progress: impl FnMut(f32) -> Result<()>) -> Result<String> {
+        match &mut self.backend {
+            Backend::Parakeet(model) => model.transcribe(samples, on_progress),
+            Backend::Native(model) => model.transcribe(samples, on_progress),
+        }
+    }
+}
+
+struct Parakeet {
     preprocessor: Session,
     encoder: Session,
     decoder: Session,
@@ -37,7 +79,7 @@ pub struct Stt {
     pub device_label: String,
 }
 
-impl Stt {
+impl Parakeet {
     pub fn load(dir: &Path, device: &str) -> Result<Self> {
         let load_started = Instant::now();
         let (encoder_eps, device_label, device_key) = match (device, gpu::pick_discrete()) {

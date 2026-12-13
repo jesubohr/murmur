@@ -17,6 +17,10 @@ $llamaFiles = @(
     "ggml-vulkan.dll", "ggml.dll", "libomp.dll", "llama-common.dll", "llama-server-impl.dll",
     "llama-server.exe", "llama.dll", "mtmd.dll"
 )
+$transcribeDir = Join-Path $root "src-tauri\resources\transcribe"
+$transcribeName = "transcribe-native-windows-x86_64-cpu-vulkan"
+$transcribeUrl = "https://github.com/handy-computer/transcribe.cpp/releases/download/v0.6.0/transcribe-native-0.6.0-windows-x86_64-cpu-vulkan.tar.gz"
+$transcribeSha = "d30604227513b5b6545544940806379b5d4e2349efd47265d4db6611cdab453f"
 $eloqDir = Join-Path $root "src-tauri\resources\eloq"
 $dmlDir = Join-Path $root "src-tauri\dml"
 
@@ -64,6 +68,15 @@ try {
         foreach ($f in $llamaFiles) { $entries[$f] = Join-Path $llamaDir $f }
         Expand-Entries $zip $entries
         Write-Host "llama.cpp: $($llamaFiles.Count) files in $llamaDir"
+    }
+    if (Test-Present (Join-Path $transcribeDir $transcribeName) @("transcribe.dll", "contract.json", "ggml.dll", "ggml-base.dll", "ggml-vulkan.dll", "ggml-cpu-x64.dll")) {
+        Write-Host "transcribe.cpp: already present"
+    } else {
+        $archive = Get-Archive $transcribeUrl $transcribeSha $tmp
+        New-Item -ItemType Directory -Force -Path $transcribeDir | Out-Null
+        tar -xzf $archive -C $transcribeDir
+        if ($LASTEXITCODE) { throw "transcribe.cpp extraction failed" }
+        Write-Host "transcribe.cpp: extracted to $transcribeDir"
     }
     if ($Force -or !(Test-Path "$eloqDir\$revision.ready")) {
         $zip = Get-Archive "https://www.python.org/ftp/python/3.12.10/python-3.12.10-embed-amd64.zip" $pythonSha $tmp

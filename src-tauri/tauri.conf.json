@@ -43,6 +43,7 @@
     "resources": {
       "resources/llama/": "llama/",
       "resources/eloq/": "eloq/",
+      "resources/transcribe/": "transcribe/",
       "dml/DirectML.dll": "DirectML.dll"
     },
     "windows": {

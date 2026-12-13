@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { basename } from "node:path";
 
 const report = JSON.parse(readFileSync(process.argv[2], "utf8"));
-assert.match(report.stt_device, process.argv[3] === "gpu" ? /^DirectML/ : /^CPU/);
+assert.match(report.stt_device, process.argv[3] === "gpu" ? /^(DirectML|Vulkan)/ : /^CPU/);
 const checks = new Map([
   ["01_user_example.wav", /do this first.*put these things/i],
   ["02_github_env.wav", /github\.com.*\.env\b/i],

@@ -87,10 +87,11 @@ type Shared<'a> = State<'a, Arc<App>>;
 
 pub fn run(eloq_dir: PathBuf) -> Result<()> {
     let mut context = tauri::generate_context!();
+    let initial = Settings::load();
     if let Some(dir) = settings::test_dir() {
         anyhow::ensure!(dir.is_absolute() && Settings::exists(), "Test profile needs an absolute path and settings.json");
         anyhow::ensure!(std::env::var_os("MURMUR_FAKE_WAV").is_some(), "Test profile needs MURMUR_FAKE_WAV");
-        anyhow::ensure!(models::missing().is_empty(), "Install the models before testing");
+        anyhow::ensure!(initial.speech_model.installed(), "Install the models before testing");
         context.config_mut().identifier.push_str(".test");
     }
     let (messages, inbox) = mpsc::channel();
@@ -99,7 +100,7 @@ pub fn run(eloq_dir: PathBuf) -> Result<()> {
         let _ = Settings::default().save();
     }
     let app = Arc::new(App {
-        settings: RwLock::new(Settings::load()),
+        settings: RwLock::new(initial),
         stt: Mutex::new(None),
         llm: Mutex::new(None),
         status: Mutex::new(Status {
@@ -120,7 +121,7 @@ pub fn run(eloq_dir: PathBuf) -> Result<()> {
     });
 
     // Loading the models does not need Tauri, so it runs while Tauri builds the windows.
-    let early_start = can_start_early();
+    let early_start = can_start_early(&app);
     if early_start {
         log::info!("Starting the engines {} ms after main", logger::since_main_ms());
         let early_state = app.clone();
@@ -151,6 +152,8 @@ pub fn run(eloq_dir: PathBuf) -> Result<()> {
             delete_history,
             set_hotkey_capture,
             download_models,
+            get_speech_models,
+            download_speech_model,
             installed_cleanup_models,
             download_cleanup_model,
             open_log_folder,
@@ -175,8 +178,10 @@ pub fn run(eloq_dir: PathBuf) -> Result<()> {
             std::thread::spawn(move || hotkey_worker(worker_handle, worker_state, inbox));
             if !early_start {
                 init_engines(handle.clone(), state.clone());
+                let cleanup = state.clone();
+                std::thread::spawn(move || load_llm(&cleanup));
             }
-            if first_run || !models::missing().is_empty() {
+            if first_run || !state.settings.read().unwrap().speech_model.installed() {
                 show_settings(&handle);
             }
             Ok(())
@@ -511,7 +516,7 @@ fn beep(frequency: u32) {
 
 fn current_status(state: &App) -> Status {
     let mut status = state.status.lock().unwrap().clone();
-    status.models_missing = !models::missing().is_empty();
+    status.models_missing = !state.settings.read().unwrap().speech_model.installed();
     status
 }
 
@@ -524,8 +529,8 @@ fn set_status(state: &App, update: impl FnOnce(&mut Status)) {
 
 /// True when the models are present, no other Murmur process runs and this is not a `--quit` call.
 /// Only then it is safe to load the models before the single instance plugin has decided.
-fn can_start_early() -> bool {
-    if settings::test_dir().is_some() || std::env::args().any(|a| a == "--quit") || !models::missing().is_empty() {
+fn can_start_early(state: &App) -> bool {
+    if settings::test_dir().is_some() || std::env::args().any(|a| a == "--quit") || !state.settings.read().unwrap().speech_model.installed() {
         return false;
     }
     // The mutex handle stays open until the process ends.
@@ -534,10 +539,12 @@ fn can_start_early() -> bool {
 
 fn init_engines(app: AppHandle, state: Arc<App>) {
     std::thread::spawn(move || {
-        if !models::missing().is_empty() && !download(&app, &state) {
-            return;
+        let model = state.settings.read().unwrap().speech_model;
+        if (model.installed() || download(&app, &state, model))
+            && state.settings.read().unwrap().speech_model == model
+        {
+            load_stt(&state);
         }
-        start_engines(&state);
     });
 }
 
@@ -549,7 +556,7 @@ fn start_engines(state: &Arc<App>) {
 }
 
 /// Downloads the missing models and reports progress. Returns false when it failed.
-fn download(app: &AppHandle, state: &Arc<App>) -> bool {
+fn download(app: &AppHandle, state: &Arc<App>, model: models::SpeechModel) -> bool {
     if settings::test_dir().is_some() {
         return false;
     }
@@ -558,10 +565,9 @@ fn download(app: &AppHandle, state: &Arc<App>) -> bool {
     }
     set_status(state, |s| {
         s.stt = component("missing", "Downloading speech model");
-        s.llm = component("loading", "Waiting for speech model");
     });
     let mut last_emit = Instant::now() - Duration::from_secs(1);
-    let result = models::download_missing(|file, downloaded, total| {
+    let result = models::download(model.missing(), |file, downloaded, total| {
         let done = total > 0 && downloaded == total;
         if done || last_emit.elapsed() >= Duration::from_millis(250) {
             last_emit = Instant::now();
@@ -573,22 +579,28 @@ fn download(app: &AppHandle, state: &Arc<App>) -> bool {
         let message = format!("Model download failed: {error:#}");
         log::error!("{message}");
         let _ = app.emit("download-progress", json!({ "file": "", "downloaded": 0, "total": 0, "done": false, "error": message }));
-        set_status(state, |s| {
-            s.stt = component("error", &message);
-            s.llm = component("error", &message);
-        });
+        if state.settings.read().unwrap().speech_model == model {
+            set_status(state, |s| s.stt = component("error", &message));
+        }
         return false;
     }
     true
 }
 
 fn load_stt(state: &Arc<App>) {
+    let mut active = state.stt.lock().unwrap();
     set_status(state, |s| s.stt = component("loading", ""));
-    state.stt.lock().unwrap().take();
-    let device = state.settings.read().unwrap().stt_device.clone();
-    let loaded = Stt::load(&models::parakeet_dir(), &device).or_else(|error| {
+    active.take();
+    let settings = state.settings.read().unwrap().clone();
+    let device = settings.stt_device;
+    let model = settings.speech_model;
+    if !model.installed() {
+        set_status(state, |s| s.stt = component("missing", "Download the selected speech model in Engine"));
+        return;
+    }
+    let loaded = Stt::load_model(model, &device).or_else(|error| {
         log::warn!("Loading STT on {device} failed ({error:#}), trying the CPU");
-        Stt::load(&models::parakeet_dir(), "cpu")
+        Stt::load_model(model, "cpu")
     });
     match loaded {
         Ok(mut stt) => {
@@ -598,7 +610,7 @@ fn load_stt(state: &Arc<App>) {
             }
             log::info!("STT ready on {} (warm-up {} ms), {} ms after main", stt.device_label, started.elapsed().as_millis(), logger::since_main_ms());
             let label = stt.device_label.clone();
-            *state.stt.lock().unwrap() = Some(stt);
+            *active = Some(stt);
             set_status(state, |s| {
                 s.stt = component("ready", "");
                 s.stt_device_active = label;
@@ -648,6 +660,9 @@ fn get_settings(state: Shared) -> Settings {
 #[tauri::command]
 fn save_settings(app: AppHandle, state: Shared, settings: Settings) -> Result<Settings, String> {
     let old = state.settings.read().unwrap().clone();
+    if settings.speech_model != old.speech_model && !settings.speech_model.installed() {
+        return Err("Download this speech model first.".into());
+    }
     if settings.cleanup_model != old.cleanup_model && !settings.cleanup_model.installed() {
         return Err("Download this cleanup model first.".into());
     }
@@ -673,7 +688,7 @@ fn save_settings(app: AppHandle, state: Shared, settings: Settings) -> Result<Se
         let state = state.inner().clone();
         std::thread::spawn(move || load_llm(&state));
     }
-    if settings.stt_device != old.stt_device {
+    if settings.stt_device != old.stt_device || settings.speech_model != old.speech_model {
         let state = state.inner().clone();
         std::thread::spawn(move || load_stt(&state));
     }
@@ -720,6 +735,37 @@ fn set_hotkey_capture(app: AppHandle, state: Shared, active: bool) -> Result<(),
 }
 
 #[tauri::command]
+fn get_speech_models() -> Vec<serde_json::Value> {
+    models::SpeechModel::ALL.into_iter().map(|model| {
+        let (name, description, size) = model.metadata();
+        json!({ "id": model, "name": name, "description": description, "size": size, "installed": model.installed() })
+    }).collect()
+}
+
+#[tauri::command]
+async fn download_speech_model(app: AppHandle, state: Shared<'_>, model: models::SpeechModel) -> Result<(), String> {
+    let state = state.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        if state.downloading.swap(true, Ordering::SeqCst) {
+            return Err("A speech model download is in progress".to_string());
+        }
+        let mut last = Instant::now() - Duration::from_secs(1);
+        let result = models::download(model.missing(), |file, downloaded, total| {
+            if last.elapsed().as_millis() >= 150 || downloaded == total {
+                let _ = app.emit("speech-progress", json!({ "model": model, "file": file, "downloaded": downloaded, "total": total }));
+                last = Instant::now();
+            }
+        });
+        state.downloading.store(false, Ordering::SeqCst);
+        result.map_err(|e| format!("{e:#}"))?;
+        if state.settings.read().unwrap().speech_model == model {
+            load_stt(&state);
+        }
+        Ok(())
+    }).await.map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
 fn installed_cleanup_models() -> Vec<models::CleanupModel> {
     use models::CleanupModel::*;
     [Eloq, Qwen, Gemma].into_iter().filter(|m| m.installed()).collect()
@@ -749,7 +795,7 @@ async fn download_cleanup_model(app: AppHandle, state: Shared<'_>, model: models
 
 #[tauri::command]
 fn download_models(app: AppHandle, state: Shared) {
-    if !models::missing().is_empty() && !state.downloading.load(Ordering::SeqCst) {
+    if !state.settings.read().unwrap().speech_model.installed() && !state.downloading.load(Ordering::SeqCst) {
         init_engines(app, state.inner().clone());
     }
 }

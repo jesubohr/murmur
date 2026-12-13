@@ -1,8 +1,8 @@
 //! Command line test modes (no window):
-//!   murmur.exe --test <audio file>... [--stt cpu|gpu] [--no-llm] [--out file.json]
+//!   murmur.exe --test <audio file>... [--stt cpu|gpu] [--speech-model id] [--no-llm] [--out file.json]
 //!   murmur.exe --bench <audio file> [--out file.json]
 
-use crate::{audio, llm::Llm, models, pipeline, settings::Settings, stt::Stt};
+use crate::{audio, llm::Llm, pipeline, settings::Settings, stt::Stt};
 use anyhow::{bail, Result};
 use serde_json::{json, Value};
 use std::{path::Path, time::Instant};
@@ -16,17 +16,21 @@ pub fn run(args: &[String], eloq_dir: &Path) -> Result<()> {
     let files: Vec<String> = args[1..]
         .iter()
         .enumerate()
-        .filter(|(i, a)| !(a.starts_with("--") || *i > 0 && matches!(args[*i].as_str(), "--stt" | "--out")))
+        .filter(|(i, a)| !(a.starts_with("--") || *i > 0 && matches!(args[*i].as_str(), "--stt" | "--out" | "--speech-model")))
         .map(|(_, a)| a.clone())
         .collect();
     if files.is_empty() {
         bail!("Pass at least one audio file");
     }
 
+    let mut settings = Settings::load();
+    if let Some(id) = flag_value("--speech-model") {
+        settings.speech_model = serde_json::from_value(json!(id))?;
+    }
     let result = if args[0] == "--bench" {
-        bench(&files[0])?
+        bench(&files[0], &settings)?
     } else {
-        test(&files, eloq_dir, &flag_value("--stt"), !args.iter().any(|a| a == "--no-llm"))?
+        test(&files, eloq_dir, settings, &flag_value("--stt"), !args.iter().any(|a| a == "--no-llm"))?
     };
     let text = serde_json::to_string_pretty(&result)?;
     if let Some(out) = flag_value("--out") {
@@ -36,8 +40,7 @@ pub fn run(args: &[String], eloq_dir: &Path) -> Result<()> {
     Ok(())
 }
 
-fn test(files: &[String], eloq_dir: &Path, device: &Option<String>, use_llm: bool) -> Result<Value> {
-    let mut settings = Settings::load();
+fn test(files: &[String], eloq_dir: &Path, mut settings: Settings, device: &Option<String>, use_llm: bool) -> Result<Value> {
     if let Some(device) = device {
         settings.stt_device = device.clone();
     }
@@ -45,7 +48,7 @@ fn test(files: &[String], eloq_dir: &Path, device: &Option<String>, use_llm: boo
     let audio: Vec<_> = files.iter().map(|file| Path::new(file).is_file()).collect();
     let started = Instant::now();
     let mut stt = if audio.contains(&true) {
-        let mut model = Stt::load(&models::parakeet_dir(), &settings.stt_device)?;
+        let mut model = Stt::load_model(settings.speech_model, &settings.stt_device)?;
         model.warm_up()?;
         Some(model)
     } else {
@@ -70,6 +73,7 @@ fn test(files: &[String], eloq_dir: &Path, device: &Option<String>, use_llm: boo
         clips.push(json!({ "file": file, "result": output }));
     }
     Ok(json!({
+        "speech_model": settings.speech_model,
         "stt_device": stt.map(|model| model.device_label),
         "stt_load_and_warmup_ms": stt_load_ms,
         "llm_start_ms": llm_start_ms,
@@ -78,12 +82,12 @@ fn test(files: &[String], eloq_dir: &Path, device: &Option<String>, use_llm: boo
 }
 
 /// Compares the encoder on CPU and on the GPU.
-fn bench(file: &str) -> Result<Value> {
+fn bench(file: &str, settings: &Settings) -> Result<Value> {
     let samples = audio::read_file(Path::new(file))?;
     let mut runs = vec![];
     for device in ["cpu", "gpu"] {
         let started = Instant::now();
-        let mut stt = Stt::load(&models::parakeet_dir(), device)?;
+        let mut stt = Stt::load_model(settings.speech_model, device)?;
         let load_ms = started.elapsed().as_millis();
         let started = Instant::now();
         stt.transcribe(&samples, |_| Ok(()))?;
@@ -113,7 +117,7 @@ mod tests {
 
     #[test]
     fn typed_input_skips_speech_model() {
-        let result = test(&["A typed question?".into()], Path::new("."), &None, false).unwrap();
+        let result = test(&["A typed question?".into()], Path::new("."), Settings::default(), &None, false).unwrap();
         assert!(result["stt_device"].is_null());
         assert_eq!(result["clips"][0]["result"]["raw"], "A typed question?");
     }

@@ -81,6 +81,7 @@
     try {
       settings = await invoke("save_settings", { settings: next });
       renderHotkey();
+      renderStatus();
       flashSaved();
       return null;
     } catch (error) {
@@ -164,8 +165,61 @@
       Math.floor(100 * payload.downloaded / payload.total) + "%";
   });
 
+  let speechModels = [];
+  let speechDownloading = null;
+
+  function renderSpeechModels() {
+    if (!draft) return;
+    const rows = speechModels.map((model) => {
+      const selected = (draft.speechModel ?? "parakeet") === model.id;
+      const retry = selected && status?.stt.state === "error";
+      const loading = selected && status?.stt.state === "loading";
+      const detail = el("div", { className: "row-text" });
+      const description = retry ? status.stt.message : loading ? "Loading" :
+        [model.description, formatBytes(model.size)].filter(Boolean).join(", ");
+      detail.append(el("h3", { textContent: model.name }), el("p", { textContent: description }));
+      const button = el("button", {
+        className: "btn small",
+        type: "button",
+        textContent: speechDownloading === model.id ? "Downloading" : !model.installed ? "Download" : retry ? "Retry" : selected ? "Selected" : "Use",
+        disabled: !!speechDownloading || (model.installed && selected && !retry),
+      });
+      button.dataset.model = model.id;
+      button.setAttribute("aria-label", `${button.textContent} ${model.name}`);
+      button.onclick = async () => {
+        if (model.installed && !retry) {
+          change({ speechModel: model.id });
+          renderStatus();
+          return;
+        }
+        if (speechDownloading) return;
+        speechDownloading = model.id;
+        renderSpeechModels();
+        try {
+          await invoke("download_speech_model", { model: model.id });
+          speechModels = await invoke("get_speech_models");
+        } catch (error) {
+          fail(`Could not download ${model.name}. ${error}`);
+        } finally {
+          speechDownloading = null;
+          renderSpeechModels();
+        }
+      };
+      return el("div", { className: "row" }, detail, button);
+    });
+    $("#speech-models").replaceChildren(...rows);
+  }
+
+  listen("speech-progress", ({ payload }) => {
+    if (payload.model !== speechDownloading) return;
+    const progress = payload.total > 0 ? ` ${Math.floor(100 * payload.downloaded / payload.total)}%` : "";
+    const button = $(`#speech-models button[data-model="${speechDownloading}"]`);
+    if (button) button.textContent = `Downloading${progress}`;
+  });
+
   function renderSettings() {
     renderModels();
+    renderSpeechModels();
     renderMic();
     controls.paste.value = draft.pasteMode;
     controls.sounds.checked = draft.sounds;
@@ -440,7 +494,11 @@
   }
 
   function renderStatus() {
-    renderRow("#stt-row", status.stt, `Parakeet v3 · ${status.sttDeviceActive}`);
+    const speech = speechModels.find((model) => model.id === (settings?.speechModel ?? "parakeet"));
+    if (speech && status.stt.state === "ready") speech.installed = true;
+    const speechName = speech?.name ?? "Parakeet v3";
+    renderSpeechModels();
+    renderRow("#stt-row", status.stt, `${speechName} · ${status.sttDeviceActive}`);
     renderModels();
     renderRow("#llm-row", status.llm, `${models[draft?.cleanupModel ?? "eloq"][0]} · ${status.llmDevice}`);
     $("#downloads").hidden = !status.modelsMissing;
@@ -836,12 +894,13 @@
   (async () => {
     try {
       let initialSettings;
-      [initialSettings, status, devices, entries, installed] = await Promise.all([
+      [initialSettings, status, devices, entries, installed, speechModels] = await Promise.all([
         invoke("get_settings"),
         invoke("get_status"),
         invoke("list_input_devices"),
         invoke("get_history", { limit: 200 }),
         invoke("installed_cleanup_models"),
+        invoke("get_speech_models"),
       ]);
       apply(initialSettings);
       fileCleanup.checked = initialSettings.cleanupEnabled;

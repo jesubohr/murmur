@@ -53,6 +53,7 @@ pub struct Settings {
     pub input_device: Option<String>,
     /// "gpu" or "cpu"
     pub stt_device: String,
+    pub speech_model: crate::models::SpeechModel,
     pub cleanup_model: crate::models::CleanupModel,
     pub cleanup_enabled: bool,
     pub vocabulary: Vec<String>,
@@ -69,6 +70,7 @@ impl Default for Settings {
             hotkey: "Ctrl+Shift+Space".into(),
             input_device: None,
             stt_device: "gpu".into(),
+            speech_model: Default::default(),
             cleanup_model: Default::default(),
             cleanup_enabled: true,
             vocabulary: vec![],

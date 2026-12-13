@@ -1,4 +1,4 @@
-﻿param([ValidateSet("cpu","gpu")][string]$Device = "cpu", [switch]$Models, [switch]$Benchmark)
+﻿param([ValidateSet("cpu","gpu")][string]$Device = "cpu", [switch]$Models, [switch]$Benchmark, [string]$SpeechModel = "parakeet")
 $ErrorActionPreference = "Stop"
 $created = $false
 $lock = [Threading.Mutex]::new($false, "Local\MurmurVerification", [ref]$created)
@@ -13,7 +13,7 @@ New-Item -ItemType Directory -Path $run | Out-Null
 Write-Host "Artifacts in $run"
 $env:MURMUR_TEST_DIR = $run
 $env:MURMUR_FAKE_WAV = (Resolve-Path tests/audio/04_question.wav).Path
-$settings = @{ hotkey="F24"; sttDevice=$Device; sounds=$false }
+$settings = @{ hotkey="F24"; sttDevice=$Device; speechModel=$SpeechModel; sounds=$false }
 $settings | ConvertTo-Json | Set-Content "$run/settings.json" -Encoding Ascii
 $log = "$run/logs/murmur.log"
 
@@ -72,7 +72,7 @@ public class TestKeys {
     try {
         $script:offset = 0
         Wait-EventLogEntry 'Hotkey F24 registered'
-        $expected = if ($Device -eq "gpu") { "DirectML" } else { "CPU" }
+        $expected = if ($Device -eq "cpu") { "CPU" } elseif ($SpeechModel -eq "parakeet") { "DirectML" } else { "Vulkan" }
         Wait-EventLogEntry "STT ready on $expected" 120
         Wait-EventLogEntry 'LLM ready,' 180
         if ((Get-Content $log -Raw -Encoding UTF8) -notmatch 'Overlay HWND (\d+)') { throw "Missing overlay handle" }

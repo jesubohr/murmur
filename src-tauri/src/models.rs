@@ -67,10 +67,167 @@ fn cleanup_selection_round_trips_and_defaults_to_bundled_editor() {
     }
 }
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub enum SpeechModel {
+    #[default]
+    #[serde(rename = "parakeet")]
+    Parakeet,
+    #[serde(rename = "cohere-transcribe-2.0")]
+    Cohere2,
+    #[serde(rename = "cohere-transcribe-2.0-nano")]
+    Cohere2Nano,
+    #[serde(rename = "whisper-large-v3-turbo")]
+    WhisperTurbo,
+    #[serde(rename = "whisper-tiny")]
+    WhisperTiny,
+    #[serde(rename = "whisper-base")]
+    WhisperBase,
+    #[serde(rename = "whisper-small")]
+    WhisperSmall,
+    #[serde(rename = "whisper-medium")]
+    WhisperMedium,
+    #[serde(rename = "whisper-large-v3")]
+    WhisperLarge,
+    #[serde(rename = "qwen3-asr-0.6b")]
+    QwenSmall,
+    #[serde(rename = "qwen3-asr-1.7b")]
+    QwenLarge,
+    #[serde(rename = "canary-180m-flash")]
+    Canary,
+    #[serde(rename = "moonshine-base")]
+    Moonshine,
+}
+
+impl SpeechModel {
+    pub const ALL: [Self; 13] = [
+        Self::Parakeet,
+        Self::Cohere2,
+        Self::Cohere2Nano,
+        Self::WhisperTurbo,
+        Self::WhisperTiny,
+        Self::WhisperBase,
+        Self::WhisperSmall,
+        Self::WhisperMedium,
+        Self::WhisperLarge,
+        Self::QwenSmall,
+        Self::QwenLarge,
+        Self::Canary,
+        Self::Moonshine,
+    ];
+
+    pub fn id(self) -> &'static str {
+        match self {
+            Self::Parakeet => "parakeet",
+            Self::Cohere2 => "cohere-transcribe-2.0",
+            Self::Cohere2Nano => "cohere-transcribe-2.0-nano",
+            Self::WhisperTurbo => "whisper-large-v3-turbo",
+            Self::WhisperTiny => "whisper-tiny",
+            Self::WhisperBase => "whisper-base",
+            Self::WhisperSmall => "whisper-small",
+            Self::WhisperMedium => "whisper-medium",
+            Self::WhisperLarge => "whisper-large-v3",
+            Self::QwenSmall => "qwen3-asr-0.6b",
+            Self::QwenLarge => "qwen3-asr-1.7b",
+            Self::Canary => "canary-180m-flash",
+            Self::Moonshine => "moonshine-base",
+        }
+    }
+
+    pub fn metadata(self) -> (&'static str, &'static str, u64) {
+        match self {
+            Self::Parakeet => ("Parakeet v3", "25 languages", 670_000_000),
+            Self::Cohere2 => ("Cohere Transcribe 2", "14 languages", 2352361856),
+            Self::Cohere2Nano => ("Cohere Transcribe 2 Nano", "14 languages", 527797280),
+            Self::WhisperTurbo => ("Whisper Turbo", "Multilingual", 886381728),
+            Self::WhisperTiny => ("Whisper Tiny", "Multilingual", 45981088),
+            Self::WhisperBase => ("Whisper Base", "Multilingual", 84962880),
+            Self::WhisperSmall => ("Whisper Small", "Multilingual", 269751136),
+            Self::WhisperMedium => ("Whisper Medium", "Multilingual", 831538144),
+            Self::WhisperLarge => ("Whisper Large v3", "Multilingual", 1668741440),
+            Self::QwenSmall => ("Qwen3 ASR 0.6B", "Multilingual", 850423456),
+            Self::QwenLarge => ("Qwen3 ASR 1.7B", "Multilingual", 2185030624),
+            Self::Canary => ("Canary 180M Flash", "English", 218447648),
+            Self::Moonshine => ("Moonshine Base", "English", 77476480),
+        }
+    }
+
+    pub fn uses_native(self) -> bool {
+        self != Self::Parakeet
+    }
+
+    pub fn file(self) -> Option<ModelFile> {
+        if !self.uses_native() {
+            return None;
+        }
+        let stem = match self {
+            Self::QwenSmall => "Qwen3-ASR-0.6B",
+            Self::QwenLarge => "Qwen3-ASR-1.7B",
+            _ => self.id(),
+        };
+        let name = format!("{stem}-Q8_0.gguf");
+        Some(ModelFile {
+            path: settings::models_dir().join("speech").join(&name),
+            url: format!(
+                "https://huggingface.co/handy-computer/{}-gguf/resolve/main/{name}",
+                self.id()
+            ),
+            size: Some(self.metadata().2),
+        })
+    }
+
+    pub fn missing(self) -> Vec<ModelFile> {
+        let files = if self == Self::Parakeet {
+            all_files()
+        } else {
+            self.file().into_iter().collect()
+        };
+        files.into_iter().filter(|file| !file.installed()).collect()
+    }
+
+    pub fn installed(self) -> bool {
+        self.missing().is_empty()
+    }
+}
+
+#[test]
+fn speech_selection_preserves_old_settings_and_round_trips_every_model() {
+    let settings: settings::Settings =
+        serde_json::from_str(r#"{"sttDevice":"cpu","cleanupModel":"gemma"}"#).unwrap();
+    assert_eq!(settings.speech_model, SpeechModel::Parakeet);
+    assert_eq!(settings.cleanup_model, CleanupModel::Gemma);
+    for model in SpeechModel::ALL {
+        let mut settings = settings.clone();
+        settings.speech_model = model;
+        let json = serde_json::to_value(&settings).unwrap();
+        assert_eq!(json["speechModel"], model.id());
+        assert_eq!(
+            serde_json::from_value::<settings::Settings>(json)
+                .unwrap()
+                .speech_model,
+            model
+        );
+        if let Some(file) = model.file() {
+            assert!(file
+                .url
+                .ends_with(file.path.file_name().unwrap().to_str().unwrap()));
+            assert!(file.size.unwrap() > 0);
+        }
+    }
+    assert!(serde_json::from_str::<settings::Settings>(r#"{"speechModel":"unknown"}"#).is_err());
+}
+
 pub struct ModelFile {
     size: Option<u64>,
     pub path: PathBuf,
     pub url: String,
+}
+
+impl ModelFile {
+    pub fn installed(&self) -> bool {
+        self.path.metadata().is_ok_and(|m| {
+            m.is_file() && m.len() > 0 && self.size.is_none_or(|size| m.len() == size)
+        })
+    }
 }
 
 pub fn parakeet_dir() -> PathBuf {
@@ -89,18 +246,6 @@ fn all_files() -> Vec<ModelFile> {
         parakeet("nemo128.onnx"),
         parakeet("vocab.txt"),
     ]
-}
-
-pub fn missing() -> Vec<ModelFile> {
-    all_files()
-        .into_iter()
-        .filter(|f| !f.path.exists())
-        .collect()
-}
-
-/// Downloads every missing file. `on_progress` gets (file name, bytes done, bytes total).
-pub fn download_missing(on_progress: impl FnMut(&str, u64, u64)) -> Result<()> {
-    download(missing(), on_progress)
 }
 
 pub fn download(files: Vec<ModelFile>, mut on_progress: impl FnMut(&str, u64, u64)) -> Result<()> {
@@ -134,4 +279,19 @@ pub fn download(files: Vec<ModelFile>, mut on_progress: impl FnMut(&str, u64, u6
         fs::rename(&partial, &file.path)?;
     }
     Ok(())
+}
+
+#[test]
+fn incomplete_speech_download_is_not_installed() {
+    let path = std::env::temp_dir().join(format!("murmur-model-test-{}.gguf", std::process::id()));
+    let file = ModelFile {
+        path: path.clone(),
+        url: String::new(),
+        size: Some(4),
+    };
+    std::fs::write(&path, [0u8; 2]).unwrap();
+    assert!(!file.installed());
+    std::fs::write(&path, [0u8; 4]).unwrap();
+    assert!(file.installed());
+    std::fs::remove_file(path).unwrap();
 }

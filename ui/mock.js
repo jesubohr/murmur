@@ -12,6 +12,7 @@
     hotkey: "Ctrl+Shift+Space",
     inputDevice: null,
     sttDevice: "gpu",
+    speechModel: "parakeet",
     cleanupEnabled: true,
     cleanupModel: "eloq",
     vocabulary: ["Murmur", "Tauri", "Parakeet", "Acme"],
@@ -25,6 +26,21 @@
   };
 
   const mockModels = ["eloq"];
+  const speechModels = [
+    ["parakeet", "Parakeet v3", 670_000_000, "25 languages"],
+    ["cohere-transcribe-2.0", "Cohere Transcribe 2", 2352361856, "14 languages"],
+    ["cohere-transcribe-2.0-nano", "Cohere Transcribe 2 Nano", 527797280, "14 languages"],
+    ["whisper-large-v3-turbo", "Whisper Turbo", 886381728, "Multilingual"],
+    ["whisper-tiny", "Whisper Tiny", 45981088, "Multilingual"],
+    ["whisper-base", "Whisper Base", 84962880, "Multilingual"],
+    ["whisper-small", "Whisper Small", 269751136, "Multilingual"],
+    ["whisper-medium", "Whisper Medium", 831538144, "Multilingual"],
+    ["whisper-large-v3", "Whisper Large v3", 1668741440, "Multilingual"],
+    ["qwen3-asr-0.6b", "Qwen3 ASR 0.6B", 850423456, "Multilingual"],
+    ["qwen3-asr-1.7b", "Qwen3 ASR 1.7B", 2185030624, "Multilingual"],
+    ["canary-180m-flash", "Canary 180M Flash", 218447648, "English"],
+    ["moonshine-base", "Moonshine Base", 77476480, "English"],
+  ].map(([id, name, size, description]) => ({ id, name, size, description, installed: id === "parakeet" }));
   const ready = { state: "ready" };
   const statusVariants = {
     missing: { stt: { state: "missing", message: "Speech model not downloaded" }, llm: ready, modelsMissing: true },
@@ -141,6 +157,24 @@
     clear_history: () => { history = []; },
     delete_history: ({ id }) => { history = history.filter((e) => e.id !== id); },
     set_hotkey_capture: () => {},
+    get_speech_models: () => speechModels,
+    download_speech_model: ({ model }) => new Promise((resolve, reject) => {
+      const item = speechModels.find((entry) => entry.id === model);
+      if (!item) return reject("Unknown speech model");
+      let tick = 0;
+      const timer = setInterval(() => {
+        tick += 1;
+        emit("speech-progress", { model, file: "model.onnx", downloaded: item.size * tick / 10, total: item.size });
+        if (tick < 10) return;
+        clearInterval(timer);
+        item.installed = true;
+        if (settings.speechModel === model) {
+          status = { ...status, stt: ready, modelsMissing: false };
+          emit("status-changed", status);
+        }
+        resolve();
+      }, 100);
+    }),
     installed_cleanup_models: () => mockModels,
     download_cleanup_model: ({ model }) => mockModels.push(model),
     download_models: () => simulateDownload(),

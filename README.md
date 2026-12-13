@@ -51,7 +51,7 @@ Murmur splits long files into parts, so a long recording can take some minutes. 
 Murmur works in three steps:
 
 1. **Listen.** Murmur records your voice from the microphone.
-2. **Write.** A speech recognition model turns the recording into text. Murmur uses NVIDIA Parakeet TDT 0.6B v3. It supports English, Spanish, and 23 more languages.
+2. **Write.** A speech recognition model turns the recording into text. Murmur uses NVIDIA Parakeet TDT 0.6B v3 by default. In **Settings > Engine**, choose from 13 local speech models: Parakeet, Cohere Transcribe 2 and Nano, Whisper Turbo, Whisper Tiny through Large v3, Qwen3 ASR 0.6B and 1.7B, Canary 180M Flash, and Moonshine Base. Click **Download**, then **Use** to switch. Each row shows the download size and language coverage. Murmur keeps your choice after restart.
 3. **Clean up.** Eloq edits your transcript on the CPU by default. In **Settings > AI Cleanup**, you can download Qwen3 4B Instruct (2.5 GB) or Gemma 3 1B (806 MB). Click **Use** to switch. All three run locally on the CPU. Murmur reuses existing downloads. Murmur then pastes the result.
 
 Both models run **locally**. This means they run on your computer, not on a server on the internet. Your audio and your text stay private.
@@ -80,7 +80,8 @@ Open Settings from the tray icon.
 
 - **Hotkey**: record a new key combination in the Settings window.
 - **Microphone**: the system default or a chosen input device.
-- **STT device**: GPU or CPU. STT means speech to text, the speech recognition step. The GPU option uses DirectML on the discrete GPU. A discrete GPU is a separate graphics card. DirectML is a Microsoft technology that runs models on the GPU.
+- **Speech recognition model**: download and select a model in **Engine**. Downloads stay on your computer for reuse.
+- **STT device**: GPU or CPU. STT means speech to text, the speech recognition step. Parakeet uses DirectML on the discrete GPU. The other speech models use Vulkan when available and fall back to the CPU. A discrete GPU is a separate graphics card. DirectML is a Microsoft technology that runs models on the GPU.
 - **AI cleanup**: on or off. You can also change this in the tray menu.
 - **Vocabulary**: names and terms that the language model must spell exactly. "Find terms in your text" suggests terms from text you paste or open (`.txt`, `.md`, `.srt`, `.vtt`). Murmur does not keep that text.
 - **Replacements**: exact text replacements that Murmur applies after the cleanup.
@@ -93,7 +94,7 @@ Open Settings from the tray icon.
 
 Settings are stored in `%APPDATA%\com.murmur.app\settings.json`. History is stored in `%APPDATA%\com.murmur.app\history.jsonl`.
 
-- **Speech model**: Murmur saves Parakeet in %APPDATA%\com.murmur.app\models\parakeet.
+- **Speech models**: Murmur saves Parakeet in `%APPDATA%\com.murmur.app\models\parakeet` and other speech models in `%APPDATA%\com.murmur.app\models\speech`.
 - **Cache**: Murmur stores speech processing data in %APPDATA%\com.murmur.app\cache.
 - **Logs**: `%LOCALAPPDATA%\com.murmur.app\logs` (`murmur.log`). `murmur.log` has millisecond timestamps (UTC). Murmur cuts it at 1 MB on start.
 
@@ -109,7 +110,7 @@ Settings are stored in `%APPDATA%\com.murmur.app\settings.json`. History is stor
 
 This part is for people who build, test, or change Murmur.
 
-Pipeline: hotkey, microphone, 16 kHz mono, speech to text (NVIDIA Parakeet TDT 0.6B v3, int8 ONNX, English, Spanish and 23 more languages), cleanup with the selected model on the CPU, paste.
+Pipeline: hotkey, microphone, 16 kHz mono, speech to text with the selected local model, cleanup with the selected model on the CPU, paste.
 
 ## Rebuild
 
@@ -117,7 +118,7 @@ Needs Python 3.11 or newer with pip, Rust (MSVC), Node.js, and Visual Studio Bui
 
 ```
 npm install
-powershell -File tools/fetch_binaries.ps1     # Eloq, llama.cpp and DirectML, use -Force to download again
+powershell -File tools/fetch_binaries.ps1     # Eloq, llama.cpp, transcribe.cpp and DirectML, use -Force to download again
 npx tauri build          # NSIS installer: src-tauri/target/release/bundle/nsis/
 ```
 
@@ -129,7 +130,7 @@ Install per user: `Murmur_0.1.0_x64-setup.exe /S`. The app goes to `%LOCALAPPDAT
 2. Commit, then push a tag: `git tag v0.3.0 && git push origin v0.3.0`.
 3. `.github/workflows/release.yml` builds the installer and attaches it to a draft release. Write the notes and publish the draft on GitHub.
 
-The fetch script verifies the Python, Eloq, llama.cpp, and DirectML archives and installs the Python dependencies into the app resources. End users do not need Python.
+The fetch script verifies the Python, Eloq, llama.cpp, transcribe.cpp, and DirectML archives and installs the Python dependencies into the app resources. End users do not need Python.
 
 Regenerate the icon: `powershell -File tools/make_icon.ps1 -Out tools/app-icon.png`, then `npx tauri icon tools/app-icon.png` (delete the extra mobile folders it creates).
 
@@ -149,7 +150,8 @@ murmur.exe --bench clip.wav [--out result.json]     # encoder on CPU and on the 
 
 ## Design notes
 
-- **STT**: `ort` 2.0.0-rc.12 with the DirectML provider on the DXGI adapter with the most dedicated memory (the RX 6600). The mel preprocessor and the small decoder run on the CPU. DirectML recompiles the encoder for every new input length and keeps only one compiled shape, so on the GPU the encoder always gets 1024 frames (padded), and longer audio is split at the quietest point into chunks of at most 9.5 s. On the CPU, audio longer than 60 s is split the same way. Audio files are decoded with `symphonia`. The cleanup gets long transcripts in parts of at most 1200 characters.
+- **Speech recognition** uses [transcribe.cpp 0.6.0](https://github.com/handy-computer/transcribe.cpp/releases/tag/v0.6.0) with Q8_0 weights on CPU or Vulkan for the optional models. Murmur splits recordings near quiet points every 18 to 20 seconds.
+- **Parakeet** uses `ort` 2.0.0-rc.12 with the DirectML provider on the DXGI adapter with the most dedicated memory (the RX 6600). The mel preprocessor and the small decoder run on the CPU. DirectML recompiles the encoder for every new input length and keeps only one compiled shape, so on the GPU the encoder always gets 1280 frames (padded), and longer audio is split at the quietest point into chunks of at most 12 s. On the CPU, audio longer than 60 s is split the same way. Audio files are decoded with `symphonia`. The cleanup gets long transcripts in parts of at most 1200 characters.
 - **Cleanup**: With Eloq selected, Murmur starts the bundled Eloq process and sends JSON Lines through private pipes. Eloq uses style 0.5, the configured vocabulary, and the English or Spanish editor. For Qwen and Gemma, Murmur starts llama.cpp on the loopback interface. A Windows job ends the process when Murmur exits.
 - **Start**: `main` starts the logger first. When the models exist and no other Murmur runs (named mutex), the models load before Tauri builds its windows. The Settings window is created when it is first opened. The saved encoder graph makes later starts faster.
 - **Threads**: the hotkey handler only sends messages. One worker thread owns the recording state machine; STT and cleanup run on separate threads.
