@@ -1,4 +1,4 @@
-﻿param([ValidateSet("cpu","gpu")][string]$Device = "cpu", [switch]$Models, [switch]$Benchmark, [string]$SpeechModel = "parakeet")
+﻿param([ValidateSet("cpu","gpu")][string]$Device = "cpu", [switch]$Models, [switch]$Benchmark, [string]$SpeechModel = "parakeet", [ValidateSet("eloq","qwen","gemma")][string]$CleanupModel = "eloq")
 $ErrorActionPreference = "Stop"
 $created = $false
 $lock = [Threading.Mutex]::new($false, "Local\MurmurVerification", [ref]$created)
@@ -13,7 +13,7 @@ New-Item -ItemType Directory -Path $run | Out-Null
 Write-Host "Artifacts in $run"
 $env:MURMUR_TEST_DIR = $run
 $env:MURMUR_FAKE_WAV = (Resolve-Path tests/audio/04_question.wav).Path
-$settings = @{ hotkey="F24"; sttDevice=$Device; speechModel=$SpeechModel; sounds=$false }
+$settings = @{ hotkey="F24"; sttDevice=$Device; speechModel=$SpeechModel; cleanupModel=$CleanupModel; sounds=$false }
 $settings | ConvertTo-Json | Set-Content "$run/settings.json" -Encoding Ascii
 $log = "$run/logs/murmur.log"
 

@@ -16,7 +16,10 @@ The runner uses CPU speech recognition by default. Append `-Device gpu` to
 either pnpm command to exercise DirectML with Parakeet or Vulkan with other speech models.
 Append `-SpeechModel whisper-tiny` (or another catalog ID) to check an installed
 speech model without changing your personal settings. The CLI also accepts
-`--speech-model <id>` for `--test` and `--bench`. Cleanup uses the bundled Eloq runtime by default. To check Qwen and Gemma, run
+`--speech-model <id>` for `--test` and `--bench`. Cleanup uses Eloq by default.
+Append `-CleanupModel qwen` or `-CleanupModel gemma` to the desktop or model
+check to use an installed cleanup model. Check `llm_device` in the model report
+or the GPU layer count in the desktop log. To check both models separately, run
 `cargo test --manifest-path src-tauri/Cargo.toml --locked local_cleanup_models -- --ignored --nocapture`.
 This test reuses installed weights and downloads any missing ones to a temporary
 folder (up to 3.3 GB). It checks that both models preserve a dictated question.

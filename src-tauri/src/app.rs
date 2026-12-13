@@ -624,7 +624,7 @@ fn load_stt(state: &Arc<App>) {
 }
 
 fn load_llm(state: &Arc<App>) {
-    set_status(state, |s| s.llm = component("loading", ""));
+    set_status(state, |s| { s.llm = component("loading", ""); s.llm_device.clear(); });
     let mut active = state.llm.lock().unwrap();
     let model = state.settings.read().unwrap().cleanup_model;
     active.take();
@@ -635,7 +635,7 @@ fn load_llm(state: &Arc<App>) {
     match Llm::start(&state.eloq_dir, model) {
         Ok(llm) => {
             log::info!("LLM ready, {} ms after main", logger::since_main_ms());
-            let device = "CPU".to_string();
+            let device = llm.device().to_owned();
             *active = Some(llm);
             set_status(state, |s| {
                 s.llm = component("ready", "");

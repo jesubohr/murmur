@@ -76,6 +76,7 @@ fn test(files: &[String], eloq_dir: &Path, mut settings: Settings, device: &Opti
         "speech_model": settings.speech_model,
         "stt_device": stt.map(|model| model.device_label),
         "stt_load_and_warmup_ms": stt_load_ms,
+        "llm_device": llm.as_ref().map(Llm::device),
         "llm_start_ms": llm_start_ms,
         "clips": clips,
     }))

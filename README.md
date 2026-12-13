@@ -52,7 +52,7 @@ Murmur works in three steps:
 
 1. **Listen.** Murmur records your voice from the microphone.
 2. **Write.** A speech recognition model turns the recording into text. Murmur uses NVIDIA Parakeet TDT 0.6B v3 by default. In **Settings > Engine**, choose from 13 local speech models: Parakeet, Cohere Transcribe 2 and Nano, Whisper Turbo, Whisper Tiny through Large v3, Qwen3 ASR 0.6B and 1.7B, Canary 180M Flash, and Moonshine Base. Click **Download**, then **Use** to switch. Each row shows the download size and language coverage. Murmur keeps your choice after restart.
-3. **Clean up.** Eloq edits your transcript on the CPU by default. In **Settings > AI Cleanup**, you can download Qwen3 4B Instruct (2.5 GB) or Gemma 3 1B (806 MB). Click **Use** to switch. All three run locally on the CPU. Murmur reuses existing downloads. Murmur then pastes the result.
+3. **Clean up.** Eloq edits your transcript on the CPU by default. In **Settings > AI Cleanup**, you can download Qwen3 4B Instruct (2.5 GB) or Gemma 3 1B (806 MB). Click **Use** to switch. Qwen and Gemma use your GPU through Vulkan when available. Murmur falls back to the CPU if GPU startup fails. Check **Settings > Engine** to see the active device. Murmur reuses existing downloads. Murmur then pastes the result.
 
 Both models run **locally**. This means they run on your computer, not on a server on the internet. Your audio and your text stay private.
 
@@ -110,7 +110,7 @@ Settings are stored in `%APPDATA%\com.murmur.app\settings.json`. History is stor
 
 This part is for people who build, test, or change Murmur.
 
-Pipeline: hotkey, microphone, 16 kHz mono, speech to text with the selected local model, cleanup with the selected model on the CPU, paste.
+Pipeline: hotkey, microphone, 16 kHz mono, speech to text with the selected local model, cleanup with the selected local model, paste.
 
 ## Rebuild
 
@@ -132,7 +132,7 @@ Install per user: `Murmur_0.1.0_x64-setup.exe /S`. The app goes to `%LOCALAPPDAT
 
 The fetch script verifies the Python, Eloq, llama.cpp, transcribe.cpp, and DirectML archives and installs the Python dependencies into the app resources. End users do not need Python.
 
-Regenerate the icon: `powershell -File tools/make_icon.ps1 -Out tools/app-icon.png`, then `npx tauri icon tools/app-icon.png` (delete the extra mobile folders it creates).
+Run `powershell -File tools/make_icon.ps1` to regenerate the desktop and website icons from `tools/app-icon.png`.
 
 ## Verification
 

@@ -507,7 +507,7 @@
       progressItems.clear();
     }
     $("#stt-active").textContent = `Running on ${status.sttDeviceActive}`;
-    $("#llm-active").textContent = `Running on ${status.llmDevice}`;
+    $("#llm-active").textContent = status.llm.state === "ready" ? `Running on ${status.llmDevice}` : stateLabels[status.llm.state];
     $("#version").textContent = status.version;
   }
 
