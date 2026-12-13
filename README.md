@@ -1,9 +1,20 @@
-# Murmur 🎙️
+<p align="center">
+  <img src="web/img/icon-128.png" width="96" height="96" alt="Murmur icon">
+</p>
+
+<p align="center">
+  <strong>You speak. Murmur types.</strong><br>
+  Private voice typing for Windows that runs on your computer.
+</p>
+
+<p align="center">
+  <a href="https://github.com/jesubohr/murmur/releases/latest"><img alt="Download the latest release" src="https://img.shields.io/badge/Download-latest-503bed?style=flat-square"></a>
+  <img alt="Windows 10 or later" src="https://img.shields.io/badge/Windows-10%20or%20later-503bed?style=flat-square">
+  <img alt="Runs offline" src="https://img.shields.io/badge/Runs-offline-503bed?style=flat-square">
+  <img alt="MIT license" src="https://img.shields.io/badge/License-MIT-503bed?style=flat-square">
+</p>
 
 https://github.com/user-attachments/assets/92e044a7-1013-4eb3-a006-fe1544a38dc2
-
-<div align="center">Murmur types for you. Hold a key, speak, and let go. Murmur turns your speech into clean text and pastes it into the app you are using.</div>
-<div align="center">Everything runs on your own computer. Your voice and your text never leave it. Murmur is for Windows 10.</div>
 
 ## Getting started 🚀
 
@@ -185,3 +196,11 @@ Murmur includes Eloq and [llama.cpp](https://github.com/ggml-org/llama.cpp). It 
 ## License
 
 MIT. See [LICENSE](LICENSE). The third-party components keep their own licenses.
+
+---
+
+<p align="center">
+  <a href="https://murmur.jesubohr.dev">Website</a> ·
+  <a href="https://github.com/jesubohr/murmur/releases">Releases</a> ·
+  <a href="https://github.com/jesubohr/murmur/issues">Report an issue</a>
+</p>
