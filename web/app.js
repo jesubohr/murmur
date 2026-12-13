@@ -1,25 +1,9 @@
 (() => {
-  const root = document.documentElement;
   const $ = (s, c = document) => c.querySelector(s);
   const $$ = (s, c = document) => Array.from(c.querySelectorAll(s));
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const reduceQuery = matchMedia("(prefers-reduced-motion: reduce)");
   const reduce = () => reduceQuery.matches;
-
-  /* Reveal on scroll. Content stays visible if the script or observer is missing. */
-  const reveal = $$("[data-r]");
-  if ("IntersectionObserver" in window) {
-    root.classList.add("reveal-on");
-    const io = new IntersectionObserver(
-      (entries) => entries.forEach((e) => {
-        if (!e.isIntersecting) return;
-        e.target.classList.add("in");
-        io.unobserve(e.target);
-      }),
-      { threshold: 0.12, rootMargin: "0px 0px -6% 0px" }
-    );
-    reveal.forEach((el) => io.observe(el));
-  }
 
   /* Menu */
   const menuBtn = $(".menu-btn");
@@ -30,7 +14,15 @@
     menuBtn.setAttribute("aria-expanded", String(open));
   });
   links.addEventListener("click", (e) => { if (e.target.closest("a")) closeMenu(); });
-  document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeMenu(); });
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && links.classList.contains("open")) {
+      closeMenu();
+      menuBtn.focus();
+    }
+  });
+  document.addEventListener("click", (e) => {
+    if (!e.target.closest(".nav")) closeMenu();
+  });
 
   /* Overlay pill, rebuilt from the app's overlay */
   const tpl = $("#pill-tpl");
@@ -81,9 +73,9 @@
     if (reduce()) { staticBars(); return; }
     const level = levels(now);
     for (const p of pills) {
-      if (!p.visible || p.el.dataset.state !== "listening") continue;
+      if (!p.visible || p.el.dataset.state !== "listening" || p.el.closest(".how-view:not(.on)")) continue;
       p.bars.forEach((b, i) => { b.style.transform = `scaleY(${level(i).toFixed(3)})`; });
-      const s = Math.floor((now - p.start) / 1000) % 60;
+      const s = Math.floor(Math.max(0, now - p.start) / 1000) % 60;
       const label = `0:${s < 10 ? "0" : ""}${s}`;
       if (p.time.textContent !== label) p.time.textContent = label;
     }
@@ -101,28 +93,187 @@
     if (reduce()) staticBars(); else frameId = requestAnimationFrame(frame);
   });
 
-  /* Hero: keys and pill run one dictation */
-  const heroPill = $("#hero-pill");
-  const heroKeys = $$("#hero-keys .u-kbd");
-  async function heroLoop() {
-    const press = (down) => heroKeys.forEach((k) => k.classList.toggle("down", down));
-    if (reduce()) { setPill(heroPill, "done"); return; }
-    while (!reduce()) {
-      press(true);
-      setPill(heroPill, "listening", { hint: "hold" });
-      await sleep(3200);
+  // Show a complete example on first paint, then trace the edits in time with speech.
+  const example = $(".dictation");
+  const spoken = $("#spoken");
+  const typed = $("#typed");
+  const playback = $("#playback");
+  const trace = $(".trace");
+  const bars = Array.from({ length: 54 }, () => trace.appendChild(document.createElement("i")));
+  const examples = [
+    ["Hey Sam, [um, ]let’s meet at [two, actually ]three.", "Hey Sam, let’s meet at 3."],
+    ["[Uh, ]can you send [the ]the slides by Friday?", "Can you send the slides by Friday?"],
+    ["Let’s call on [Monday, no, ]Tuesday at noon.", "Let’s call on Tuesday at noon."],
+  ];
+  let paused = reduce();
+  let visible = true;
+  let elapsed = 0;
+  let last = 0;
+  let index = -1;
+  let animation;
+  const sound = $("#sound");
+  const voice = new Audio();
+  const clips = ["meet", "slides", "call"];
+  const click = new Audio("audio/click.mp3");
+  const confirmation = new Audio("audio/confirmation.mp3");
+  click.volume = .18;
+  confirmation.volume = .12;
+  let audible = false;
+
+  function playVoice() {
+    if (!audible || paused || !visible || document.hidden || $("#how").open || voice.ended) return;
+    voice.play().catch(error => {
+      if (error.name !== "AbortError") setSound(false);
+    });
+  }
+
+  function setSound(enabled) {
+    audible = enabled;
+    sound.setAttribute("aria-pressed", String(enabled));
+    sound.title = enabled ? "Mute demo sound" : "Turn on demo sound";
+    if (!enabled) {
+      voice.pause();
+      click.pause();
+      confirmation.pause();
+      paused = reduce();
+      syncPlayback();
+      return;
+    }
+    elapsed = index * 7500;
+    paused = false;
+    voice.src = "audio/" + clips[index] + ".mp3";
+    syncPlayback();
+  }
+  sound.hidden = false;
+  sound.addEventListener("click", () => setSound(!audible));
+  document.addEventListener("visibilitychange", syncPlayback);
+  document.addEventListener("click", e => {
+    if (!audible || !e.target.closest(".modes button, .pick input, #watch, #replay, .range-names button")) return;
+    click.currentTime = 0;
+    click.play().catch(() => {});
+  });
+  voice.addEventListener("ended", () => {
+    if (!audible || paused || !visible) return;
+    confirmation.currentTime = 0;
+    confirmation.play().catch(() => {});
+  });
+
+  function drawExample(now) {
+    if (last && (!audible || voice.ended)) elapsed += Math.max(0, Math.min(now - last, 60));
+    if (audible && !voice.ended) elapsed = index * 7500 + voice.currentTime * 1000;
+    last = now;
+    const next = Math.floor(elapsed / 7500) % examples.length;
+    const phase = elapsed % 7500;
+    if (index !== next) {
+      index = next;
+      if (audible) {
+        voice.src = "audio/" + clips[index] + ".mp3";
+        playVoice();
+      }
+      const [raw, result] = examples[index];
+      spoken.innerHTML = raw.replace(/\[(.*?)\]/g, "<span>$1</span>");
+      typed.textContent = result;
+      if (elapsed && !reduce()) {
+        spoken.animate([{ opacity: 0, transform: "translateY(4px)" }, { opacity: 1, transform: "none" }], { duration: 240 });
+      }
+    }
+    example.classList.toggle("editing", reduce() || (audible ? voice.ended : phase > 800));
+    if (audible && !reduce()) {
+      const result = voice.ended ? examples[index][1] : "Listening…";
+      if (typed.textContent !== result) typed.textContent = result;
+    } else if (elapsed >= 7500 && !reduce()) {
+      const result = examples[index][1];
+      const count = Math.max(0, Math.floor((phase - 850) / 32));
+      if (typed.textContent.length !== Math.min(count, result.length)) typed.textContent = result.slice(0, count);
+    } else if (typed.textContent !== examples[index][1]) {
+      typed.textContent = examples[index][1];
+    }
+    const time = reduce() ? 0 : elapsed / 1000;
+    if (!reduce() || !bars[0].style.transform) bars.forEach((bar, i) => {
+      const shape = Math.abs(Math.sin(i * .27 - time * 2) * Math.cos(i * .107 + time));
+      const amplitude = .15 + shape * (.55 + .3 * Math.sin(i * 7 + time * 9));
+      bar.style.transform = `scaleY(${amplitude.toFixed(3)})`;
+    });
+    if (!paused && visible && !document.hidden && !$("#how").open) animation = requestAnimationFrame(drawExample);
+  }
+
+  function syncPlayback() {
+    cancelAnimationFrame(animation);
+    last = 0;
+    playback.hidden = reduce() && !audible;
+    if (paused || !visible || document.hidden || $("#how").open) {
+      voice.pause();
+      confirmation.pause();
+    } else playVoice();
+    example.classList.toggle("paused", paused);
+    playback.setAttribute("aria-label", paused ? "Play example" : "Pause example");
+    drawExample(performance.now());
+  }
+  playback.addEventListener("click", () => { paused = !paused; syncPlayback(); });
+  reduceQuery.addEventListener("change", () => { paused = reduce(); syncPlayback(); });
+  if ("IntersectionObserver" in window) {
+    new IntersectionObserver(([entry]) => {
+      visible = entry.isIntersecting;
+      syncPlayback();
+    }).observe(example);
+  }
+  syncPlayback();
+
+  const shortcut = $("#shortcut-pill");
+  const keys = $(".keys");
+  const modes = $$(".modes button");
+  let sequence = 0;
+
+  async function showShortcut(mode) {
+    const current = ++sequence;
+    modes.forEach(button => button.setAttribute("aria-pressed", String(button.dataset.mode === mode)));
+    function press(down, escape = false) {
+      $$("kbd", keys).forEach(key => { key.hidden = (key.textContent === "Esc") !== escape; });
+      keys.classList.toggle("down", down);
+    }
+    const tap = mode === "tap";
+    press(!reduce());
+    setPill(shortcut, "listening", { hint: tap ? "hands-free" : "hold" });
+    if (reduce()) {
+      if (mode === "cancel") { press(false, true); setPill(shortcut, "cancelled"); }
+      return;
+    }
+    if (tap) {
+      await sleep(180);
+      if (current !== sequence) return;
       press(false);
-      setPill(heroPill, "busy", { label: "Transcribing" });
-      await sleep(1000);
-      setPill(heroPill, "busy", { label: "Polishing" });
-      await sleep(1000);
-      setPill(heroPill, "done");
-      await sleep(1800);
+    }
+    await sleep(1900);
+    if (current !== sequence) return;
+    if (mode === "cancel") {
+      press(true, true);
+      setPill(shortcut, "cancelled");
+      await sleep(180);
+      if (current === sequence) press(false, true);
+      return;
+    }
+    if (tap) {
+      press(true);
+      await sleep(180);
+      if (current !== sequence) return;
     }
     press(false);
-    setPill(heroPill, "done");
+    for (const label of ["Transcribing", "Polishing"]) {
+      setPill(shortcut, "busy", { label });
+      await sleep(650);
+      if (current !== sequence) return;
+    }
+    setPill(shortcut, "done");
   }
-  if (heroPill) { setPill(heroPill, "done"); setTimeout(heroLoop, 900); }
+  modes.forEach(button => button.addEventListener("click", () => showShortcut(button.dataset.mode)));
+  if ("IntersectionObserver" in window) {
+    const observer = new IntersectionObserver(([entry]) => {
+      if (!entry.isIntersecting) return;
+      observer.disconnect();
+      if (!sequence) showShortcut("hold");
+    }, { threshold: .5 });
+    observer.observe($(".workflow-ui"));
+  }
 
   /* Cleanup demo. Written samples only: no microphone, no network. */
   const samples = [
@@ -230,7 +381,7 @@
       state("llm", "ready", "Ready", "Eloq");
       box.hidden = false; list.hidden = true; btn.hidden = false; btn.disabled = false;
       fills.forEach((f, i) => { f.style.transform = "scaleX(0)"; pcts[i].textContent = "0%"; });
-      noteText.textContent = "First run: Murmur needs its models before it can transcribe.";
+      noteText.textContent = "Try the setup demo. It won’t download any files.";
       resetBtn.hidden = true;
     }
 
@@ -238,7 +389,7 @@
       state("stt", "ready", "Ready", "NVIDIA Parakeet TDT 0.6B v3");
       state("llm", "ready", "Ready", "Eloq");
       box.hidden = true;
-      noteText.textContent = "Done. From here, Murmur works offline. This is a simulation: this page downloads nothing.";
+      noteText.textContent = "Setup demo complete. Murmur can now work offline.";
       resetBtn.hidden = false;
     }
 
@@ -335,47 +486,50 @@
     const names = $$("#range-names button");
     const clause = $("#how-clause");
     const line = $("#how-line");
-    const wrap = $(".range");
+
     const stages = [
-      { name: "Listen", clause: "First, Murmur listens.", line: "Hold the shortcut and talk, or tap it for hands-free." },
-      { name: "Write", clause: "Then it writes the words.", line: "Speech recognition runs on your computer." },
-      { name: "Clean up", clause: "Then it cleans them up.", line: "The language model runs on your computer too." },
-      { name: "Paste", clause: "Last, it pastes the text.", line: "Murmur restores your clipboard text after it pastes." },
+      { name: "Listen", clause: "Murmur listens.", line: "Hold the shortcut and talk, or tap it for hands-free." },
+      { name: "Write", clause: "It transcribes your voice.", line: "Speech recognition runs on your computer." },
+      { name: "Clean up", clause: "It cleans up the text.", line: "The language model runs on your computer too." },
+      { name: "Paste", clause: "It pastes into your app.", line: "Murmur restores your clipboard text after it pastes." },
     ];
-    let shown = 0;
-    let timer = 0;
-    function update(first) {
+    function update() {
       const i = Number(range.value);
-      wrap.style.setProperty("--v", i / 3);
+
       range.setAttribute("aria-valuetext", stages[i].name);
       views.forEach((v, n) => v.classList.toggle("on", n === i));
       names.forEach((b, n) => b.setAttribute("aria-pressed", String(n === i)));
-      if (i === shown && !first) return;
-      shown = i;
-      clearTimeout(timer);
-      if (reduce() || first) { clause.textContent = stages[i].clause; line.textContent = stages[i].line; return; }
-      clause.style.opacity = "0";
-      timer = setTimeout(() => {
-        clause.textContent = stages[i].clause;
-        line.textContent = stages[i].line;
-        clause.style.opacity = "";
-      }, 160);
+      clause.textContent = stages[i].clause;
+      line.textContent = stages[i].line;
     }
-    range.addEventListener("input", () => update(false));
-    names.forEach((b) => b.addEventListener("click", () => { range.value = b.dataset.i; update(false); }));
-    update(true);
+    const dialog = $("#how");
+    const watch = $("#watch");
+    let advance;
+    function stopDemo() {
+      clearInterval(advance);
+    }
+    watch.hidden = false;
+    watch.addEventListener("click", () => {
+      range.value = 0;
+      update();
+      dialog.showModal();
+      syncPlayback();
+      setPill($(".how-view .pill"), "listening");
+      if (reduce()) return;
+      advance = setInterval(() => {
+        range.stepUp();
+        update();
+        if (range.value === range.max) stopDemo();
+      }, 3000);
+    });
+    $(".dismiss").addEventListener("click", () => dialog.close());
+    dialog.addEventListener("close", stopDemo);
+    dialog.addEventListener("close", syncPlayback);
+    dialog.addEventListener("keydown", stopDemo);
+    reduceQuery.addEventListener("change", stopDemo);
+    range.addEventListener("input", () => { stopDemo(); update(); });
+    names.forEach((b) => b.addEventListener("click", () => { stopDemo(); range.value = b.dataset.i; update(); }));
+    update();
   }
 
-  /* Footer wordmark fills the page width */
-  const wm = $("#wordmark");
-  const wmText = $("#wordmark-text");
-  function fit() {
-    wm.style.fontSize = "100px";
-    const w = wmText.getBoundingClientRect().width;
-    const avail = wm.clientWidth;
-    if (w > 0) wm.style.fontSize = `${(95 * avail) / w}px`;
-  }
-  fit();
-  addEventListener("resize", fit);
-  document.fonts?.ready.then(fit);
 })();
