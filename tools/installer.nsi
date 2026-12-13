@@ -8,8 +8,9 @@ InstallDir "$LOCALAPPDATA\Murmur"
 InstallDirRegKey HKCU "${UNINSTALL_KEY}" "InstallLocation"
 RequestExecutionLevel user
 SetCompressor /SOLID lzma
-Icon "..\desktop\icons\icon.ico"
-UninstallIcon "..\desktop\icons\icon.ico"
+!define MUI_ICON "..\desktop\icons\icon.ico"
+!define MUI_UNICON "${MUI_ICON}"
+WindowIcon on
 !insertmacro MUI_PAGE_INSTFILES
 !insertmacro MUI_UNPAGE_CONFIRM
 !insertmacro MUI_UNPAGE_INSTFILES
@@ -61,7 +62,9 @@ Section "Murmur"
     File /oname=Inter.txt "..\desktop\src\ui\font_inter\OFL.txt"
     SetOutPath "$INSTDIR"
     WriteUninstaller "$INSTDIR\uninstall.exe"
-    CreateShortcut "$SMPROGRAMS\Murmur.lnk" "$INSTDIR\murmur.exe"
+    CreateShortcut "$SMPROGRAMS\Murmur.lnk" "$INSTDIR\murmur.exe" "" "$INSTDIR\murmur.exe" 0
+    System::Call 'shell32::SHChangeNotify(i 0x2000, i 0x5, w "$INSTDIR\murmur.exe", p 0)'
+    System::Call 'shell32::SHChangeNotify(i 0x2000, i 0x5, w "$SMPROGRAMS\Murmur.lnk", p 0)'
     WriteRegStr HKCU "${UNINSTALL_KEY}" "MainBinaryName" "murmur.exe"
     WriteRegStr HKCU "${UNINSTALL_KEY}" "DisplayName" "Murmur"
     WriteRegStr HKCU "${UNINSTALL_KEY}" "DisplayVersion" "${VERSION}"

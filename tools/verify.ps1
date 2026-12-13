@@ -1,4 +1,4 @@
-﻿param([ValidateSet("cpu","gpu")][string]$Device = "cpu", [switch]$Models, [switch]$Benchmark, [string]$SpeechModel = "parakeet", [ValidateSet("eloq","qwen","gemma")][string]$CleanupModel = "eloq")
+﻿param([ValidateSet("cpu","gpu")][string]$Device = "cpu", [switch]$Models, [switch]$Benchmark, [string]$SpeechModel = "cohere-transcribe-2.0-nano", [ValidateSet("eloq","qwen","gemma")][string]$CleanupModel = "qwen")
 $ErrorActionPreference = "Stop"
 $created = $false
 $lock = [Threading.Mutex]::new($false, "Local\MurmurVerification", [ref]$created)
@@ -37,6 +37,24 @@ function Send-TestKey([byte]$Key, [int]$Duration = 90) {
     finally { [TestKeys]::keybd_event($Key, 0, 2, [UIntPtr]::Zero) }
 }
 
+function Get-OverlayBounds([string]$Path) {
+    $image = [Drawing.Bitmap]::new($Path)
+    try {
+        $left = $image.Width
+        $right = -1
+        $y = [int]($image.Height / 2)
+        for ($x = 0; $x -lt $image.Width; $x++) {
+            $pixel = $image.GetPixel($x, $y)
+            if ($pixel.R + $pixel.G + $pixel.B -gt 15) {
+                $left = [Math]::Min($left, $x)
+                $right = $x
+            }
+        }
+        if ($right -lt $left) { throw "Recording bar is missing" }
+        return "$left,$right"
+    } finally { $image.Dispose() }
+}
+
 function Test-Desktop {
     & $exe --preview --script tests/settings.json --at 1.6 --tree "$run/dictionary.json" --snap "$run/dictionary.png"
     if ($LASTEXITCODE) { throw "Rune dictionary preview failed" }
@@ -65,6 +83,7 @@ public class TestKeys {
     [DllImport("user32.dll", CharSet=CharSet.Unicode)] private static extern int GetWindowText(IntPtr window, StringBuilder title, int count);
     [DllImport("user32.dll")] private static extern bool EnumWindows(Visit visit, IntPtr data);
     [DllImport("user32.dll")] private static extern bool PostMessage(IntPtr window, uint message, IntPtr w, IntPtr l);
+    [DllImport("user32.dll")] public static extern IntPtr SendMessageW(IntPtr window, uint message, IntPtr w, IntPtr l);
     private delegate bool Visit(IntPtr window, IntPtr data);
     public static IntPtr Settings(int appId) {
         IntPtr result = IntPtr.Zero;
@@ -133,6 +152,16 @@ public class TestKeys {
                 }
                 Start-Sleep -Milliseconds 400
                 [TestKeys]::Capture($overlay, "$run/listening.png")
+                $bounds = Get-OverlayBounds "$run/listening.png"
+                foreach ($second in 1..2) {
+                    Start-Sleep -Milliseconds 1000
+                    $frame = "$run/listening-$second.png"
+                    [TestKeys]::Capture($overlay, $frame)
+                    if ((Get-OverlayBounds $frame) -ne $bounds) {
+                        throw "Recording bar changed size at second $second"
+                    }
+                }
+                Write-Host "PASS recording bar width across timer updates"
                 Send-TestKey $f24
                 Wait-EventLogEntry 'Pipeline transcribing'
                 [TestKeys]::Capture($overlay, "$run/processing.png")
@@ -159,6 +188,10 @@ public class TestKeys {
                 Start-Sleep -Milliseconds 100
             }
             Start-Sleep -Milliseconds 700
+            # WM_GETICON with ICON_SMALL checks the title bar on each new window.
+            if ([TestKeys]::SendMessageW($window, 0x7F, [IntPtr]::Zero, [IntPtr]::Zero) -eq [IntPtr]::Zero) {
+                throw "Settings has no title bar icon"
+            }
             [TestKeys]::Capture($window, "$run/settings-$action.png")
             if (![TestKeys]::Close($window)) { throw "Cannot close Settings" }
             $timer.Restart()

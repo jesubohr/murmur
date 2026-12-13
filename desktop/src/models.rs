@@ -14,8 +14,8 @@ const PARAKEET_URL: &str =
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum CleanupModel {
-    #[default]
     Eloq,
+    #[default]
     Qwen,
     Gemma,
 }
@@ -49,10 +49,10 @@ impl CleanupModel {
 }
 
 #[test]
-fn cleanup_selection_round_trips_and_defaults_to_bundled_editor() {
+fn cleanup_selection_round_trips_and_defaults_to_qwen() {
     let mut settings: settings::Settings = serde_json::from_str("{}").unwrap();
-    assert_eq!(settings.cleanup_model, CleanupModel::Eloq);
-    assert!(settings.cleanup_model.file().is_none());
+    assert_eq!(settings.cleanup_model, CleanupModel::Qwen);
+    assert!(CleanupModel::Eloq.file().is_none());
     for (id, model) in [("qwen", CleanupModel::Qwen), ("gemma", CleanupModel::Gemma)] {
         settings.cleanup_model = model;
         let value = serde_json::to_value(&settings).unwrap();
@@ -69,11 +69,11 @@ fn cleanup_selection_round_trips_and_defaults_to_bundled_editor() {
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum SpeechModel {
-    #[default]
     #[serde(rename = "parakeet")]
     Parakeet,
     #[serde(rename = "cohere-transcribe-2.0")]
     Cohere2,
+    #[default]
     #[serde(rename = "cohere-transcribe-2.0-nano")]
     Cohere2Nano,
     #[serde(rename = "whisper-large-v3-turbo")]
@@ -193,7 +193,7 @@ impl SpeechModel {
 fn speech_selection_preserves_old_settings_and_round_trips_every_model() {
     let settings: settings::Settings =
         serde_json::from_str(r#"{"sttDevice":"cpu","cleanupModel":"gemma"}"#).unwrap();
-    assert_eq!(settings.speech_model, SpeechModel::Parakeet);
+    assert_eq!(settings.speech_model, SpeechModel::Cohere2Nano);
     assert_eq!(settings.cleanup_model, CleanupModel::Gemma);
     for model in SpeechModel::ALL {
         let mut settings = settings.clone();

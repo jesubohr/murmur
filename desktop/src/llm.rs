@@ -137,7 +137,7 @@ fn format_dictation(text: &str) -> String {
             (r"(?i)\s+\bnew line\b[.,]?\s+", "\n"),
             (r"(?i)\bgethub\.com\b", "github.com"),
             (r"(?i)\bthe\.env\b", "the .env"),
-            (r"(?i)\bcuba ernets\b", "Kubernetes"),
+            (r"(?i)\bcuba (?:ernets|or nets)\b", "Kubernetes"),
             (r"(?i)\bpostgresql\b", "PostgreSQL"),
             (r"(?i)\bmac os\b", "macOS"),
             (r"(?i)\b(to|email|mail|contact|address is) ([\w.+-]+) at ((?:[\w-]+\.)+(?:com|net|org|edu|io|dev))\b", "$1 $2@$3"),
@@ -154,6 +154,8 @@ fn format_dictation(text: &str) -> String {
 
 #[test]
 fn formats_spoken_commands_and_corrections() {
+    assert_eq!(format_dictation("Deploy with Cuba or Nets."), "Deploy with Kubernetes.");
+    assert_eq!(format_dictation("Cuba ernets"), "Kubernetes");
     assert_eq!(
         format_dictation("Meet at 4, no wait, at 7. New line Mail sam at example.org."),
         "Meet at 7.\nMail sam@example.org."

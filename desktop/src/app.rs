@@ -145,8 +145,13 @@ pub fn start(
             load_stt(&engines);
         }
     });
-    let cleanup = app.clone();
-    std::thread::spawn(move || load_llm(&cleanup));
+    let model = app.settings().cleanup_model;
+    if !model.installed() && settings::test_dir().is_none() {
+        app.download_cleanup(model);
+    } else {
+        let cleanup = app.clone();
+        std::thread::spawn(move || load_llm(&cleanup));
+    }
     (app.emit)(Event::Status);
     if let Some(error) = app.platform.startup_error() {
         (app.emit)(Event::Error(error.into()));

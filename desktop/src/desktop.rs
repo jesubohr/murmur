@@ -244,6 +244,7 @@ pub fn run(eloq_dir: PathBuf) -> anyhow::Result<()> {
     let mut shell = App::new(spec())
         .args([])
         .windowless()
+        .on_window(crate::platform::set_window_icon)
         .release_gpu_when_closed()
         .on_close(|s, _| {
             s.capture(false);

@@ -378,7 +378,7 @@
 
     function setMissing() {
       state("stt", "missing", "Missing", "Speech model not downloaded");
-      state("llm", "ready", "Ready", "Eloq");
+      state("llm", "missing", "Missing", "Cleanup model not downloaded");
       box.hidden = false; list.hidden = true; btn.hidden = false; btn.disabled = false;
       fills.forEach((f, i) => { f.style.transform = "scaleX(0)"; pcts[i].textContent = "0%"; });
       noteText.textContent = "Try the setup demo. It won’t download any files.";
@@ -386,8 +386,8 @@
     }
 
     function setReady() {
-      state("stt", "ready", "Ready", "NVIDIA Parakeet TDT 0.6B v3");
-      state("llm", "ready", "Ready", "Eloq");
+      state("stt", "ready", "Ready", "Cohere Transcribe 2 Nano");
+      state("llm", "ready", "Ready", "Qwen3 4B Instruct");
       box.hidden = true;
       noteText.textContent = "Setup demo complete. Murmur can now work offline.";
       resetBtn.hidden = false;
@@ -404,7 +404,7 @@
       btn.disabled = true;
       list.hidden = false;
       state("stt", "loading", "Downloading", "Speech model not downloaded");
-      state("llm", "ready", "Ready", "Eloq");
+      state("llm", "loading", "Downloading", "Qwen3 4B Instruct");
       if (reduce()) { progress(0, 1); progress(1, 1); await sleep(300); setReady(); return; }
       const t0 = performance.now();
       const total = 3200;

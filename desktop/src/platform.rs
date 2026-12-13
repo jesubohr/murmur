@@ -20,6 +20,27 @@ use windows_sys::Win32::{
     UI::WindowsAndMessaging::*,
 };
 
+pub fn set_window_icon(window: &rune::WindowHandle) {
+    if let Err(error) = window.with_raw_handle(|handle| {
+        let rune::raw_window_handle::RawWindowHandle::Win32(win) = handle.as_raw() else {
+            return;
+        };
+        // winresource embeds the application icon as resource 1. Windows owns shared icons.
+        unsafe {
+            let module = GetModuleHandleW(ptr::null());
+            for (kind, size) in [(ICON_SMALL, SM_CXSMICON), (ICON_BIG, SM_CXICON)] {
+                let pixels = GetSystemMetrics(size);
+                let icon = LoadImageW(module, 1 as *const u16, IMAGE_ICON, pixels, pixels, LR_SHARED);
+                if !icon.is_null() {
+                    SendMessageW(win.hwnd.get() as _, WM_SETICON, kind as _, icon as _);
+                }
+            }
+        }
+    }) {
+        log::warn!("Cannot access Settings window: {error}");
+    }
+}
+
 pub enum Event {
     Show,
     Quit,

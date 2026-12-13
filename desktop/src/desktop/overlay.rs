@@ -9,7 +9,7 @@ use rune::{
     Align, App, Cx, El, OverlayHandle, OverlayOptions, OverlaySpec, RendererKind, ScreenEdge, el,
     row, text,
 };
-use rune_ui_style::hex;
+use rune_ui_style::{hex, tabular};
 use std::time::{Duration, Instant};
 
 #[derive(Default)]
@@ -119,7 +119,12 @@ fn view(s: &Hud, _: &mut Cx<Hud>) -> El {
             }
             pill = pill
                 .child(wave)
-                .child(label(format!("{}:{:02}", s.seconds / 60, s.seconds % 60)))
+                .child(
+                    row().w(40.).center().child(
+                        label(format!("{}:{:02}", s.seconds / 60, s.seconds % 60))
+                            .font(tabular(rune::tok::type_::LABEL)),
+                    ),
+                )
                 .child(
                     text(if s.hands_free { "Hands-free" } else { "Hold" })
                         .font(rune::tok::type_::LABEL)

@@ -9,7 +9,7 @@ https://github.com/user-attachments/assets/92e044a7-1013-4eb3-a006-fe1544a38dc2
 
 1. Download `Murmur_x.y.z_x64-setup.exe` from the [Releases page](https://github.com/jesubohr/murmur/releases/latest) and run it. The installer is not signed, so Windows can show "Windows protected your PC". Click **More info**, then **Run anyway**. You do not need administrator rights.
 2. Start Murmur. It opens in the system tray (the small icons near the clock).
-3. Murmur downloads about 670 MB of speech recognition files on first use. The installer includes Eloq for offline cleanup.
+3. Murmur downloads about 3 GB for speech recognition and cleanup on first use. The installer includes Eloq for offline cleanup.
 4. Click into any text box, such as an email, a chat, or a document.
 5. Hold `Ctrl+Shift+Space`, speak, and release the keys. Your text appears in the text box.
 
@@ -51,8 +51,8 @@ Murmur splits long files into parts, so a long recording can take some minutes. 
 Murmur works in three steps:
 
 1. **Listen.** Murmur records your voice from the microphone.
-2. **Write.** A speech recognition model turns the recording into text. Murmur uses NVIDIA Parakeet TDT 0.6B v3 by default. In **Settings > Engine**, choose from 13 local speech models: Parakeet, Cohere Transcribe 2 and Nano, Whisper Turbo, Whisper Tiny through Large v3, Qwen3 ASR 0.6B and 1.7B, Canary 180M Flash, and Moonshine Base. Click **Download**, then **Use** to switch. Each row shows the download size and language coverage. Murmur keeps your choice after restart.
-3. **Clean up.** Eloq edits your transcript on the CPU by default. In **Settings > AI Cleanup**, you can download Qwen3 4B Instruct (2.5 GB) or Gemma 3 1B (806 MB). Click **Use** to switch. Qwen and Gemma use your GPU through Vulkan when available. Murmur falls back to the CPU if GPU startup fails. Check **Settings > Engine** to see the active device. Murmur reuses existing downloads. Murmur then pastes the result.
+2. **Write.** A speech recognition model turns the recording into text. Murmur uses Cohere Transcribe 2 Nano by default. In **Settings > Engine**, choose from 13 local speech models: Parakeet, Cohere Transcribe 2 and Nano, Whisper Turbo, Whisper Tiny through Large v3, Qwen3 ASR 0.6B and 1.7B, Canary 180M Flash, and Moonshine Base. Click **Download**, then **Use** to switch. Each row shows the download size and language coverage. Murmur keeps your choice after restart.
+3. **Clean up.** Qwen3 4B Instruct (2.5 GB) edits your transcript by default. In **Settings > AI Cleanup**, you can select the bundled Eloq editor or download Gemma 3 1B (806 MB). Click **Use** to switch. Qwen and Gemma use your GPU through Vulkan when available. Murmur falls back to the CPU if GPU startup fails. Check **Settings > Engine** to see the active device. Murmur reuses existing downloads. Murmur then pastes the result.
 
 Both models run **locally**. This means they run on your computer, not on a server on the internet. Your audio and your text stay private.
 
@@ -124,12 +124,12 @@ powershell -File tools/package.ps1 # desktop/target/release/bundle/nsis/
 
 Quit Murmur from the tray before upgrading. The installer updates the existing per-user install and preserves settings, history, models, and logs. Uninstall also keeps these data.
 
-Install per user: `Murmur_1.0.0_x64-setup.exe /S`. The app goes to `%LOCALAPPDATA%\Murmur`.
+Install per user: `Murmur_1.1.0_x64-setup.exe /S`. The app goes to `%LOCALAPPDATA%\Murmur`.
 
 ## Release
 
 1. Set the same new version in `package.json` and `desktop/Cargo.toml`.
-2. Commit, then push a tag: `git tag v1.0.0 && git push origin v1.0.0`.
+2. Commit, then push a tag: `git tag v1.1.0 && git push origin v1.1.0`.
 3. `.github/workflows/release.yml` builds the installer and attaches it to a draft release. Write the notes and publish the draft on GitHub.
 
 The fetch script verifies the Python, Eloq, llama.cpp, transcribe.cpp, and DirectML archives and installs the Python dependencies into the app resources. End users do not need Python.
@@ -180,7 +180,7 @@ Run `pnpm run dev --preview` to open a settings preview without starting the tra
 | [NVIDIA Parakeet TDT 0.6B v3](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3) (ONNX conversion by istupakov) | CC-BY-4.0 |
 | [Eloq](https://github.com/jesubohr/Eloq) | Apache-2.0, see bundled notices |
 
-Murmur includes Eloq and [llama.cpp](https://github.com/ggml-org/llama.cpp). It downloads speech files on first run and [Qwen](https://huggingface.co/bartowski/Qwen_Qwen3-4B-Instruct-2507-GGUF) or [Gemma](https://huggingface.co/ggml-org/gemma-3-1b-it-GGUF) only on request.
+Murmur includes Eloq and [llama.cpp](https://github.com/ggml-org/llama.cpp). It downloads Cohere Transcribe 2 Nano (528 MB) and [Qwen](https://huggingface.co/bartowski/Qwen_Qwen3-4B-Instruct-2507-GGUF) on first run and [Gemma](https://huggingface.co/ggml-org/gemma-3-1b-it-GGUF) only on request.
 
 ## License
 

@@ -22,5 +22,23 @@ try {
     New-Item -ItemType Directory -Force -Path $output | Out-Null
     & $MakeNsis "/DVERSION=$version" "/DRELEASE=$release" "/DOUTPUT=$output" tools/installer.nsi
     if ($LASTEXITCODE) { throw 'Installer build failed' }
-    Write-Host "Installer: $output\Murmur_${version}_x64-setup.exe"
+    $installer = "$output\Murmur_${version}_x64-setup.exe"
+    Add-Type -AssemblyName System.Drawing
+    function Get-ExecutableIcon([string]$Path) {
+        $icon = [Drawing.Icon]::ExtractAssociatedIcon($Path)
+        $bitmap = $icon.ToBitmap()
+        $stream = [IO.MemoryStream]::new()
+        try {
+            $bitmap.Save($stream, [Drawing.Imaging.ImageFormat]::Png)
+            [Convert]::ToBase64String($stream.ToArray())
+        } finally {
+            $stream.Dispose()
+            $bitmap.Dispose()
+            $icon.Dispose()
+        }
+    }
+    if ((Get-ExecutableIcon $installer) -cne (Get-ExecutableIcon "$release\murmur.exe")) {
+        throw 'Installer icon does not match Murmur'
+    }
+    Write-Host "Installer: $installer"
 } finally { Pop-Location }

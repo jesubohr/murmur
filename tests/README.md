@@ -12,12 +12,12 @@ native binaries. Run these commands from the project root. You can also use
 | `pnpm run bench` | First inference and median of five warm runs on the same ten-second clip for CPU and DirectML. Requires a discrete GPU. |
 
 For desktop and model checks, install the models through Murmur first.
-The runner uses CPU speech recognition by default. Append `-Device gpu` to
+The runner uses Cohere Transcribe 2 Nano on the CPU by default. Append `-Device gpu` to
 either pnpm command to exercise DirectML with Parakeet or Vulkan with other speech models.
 Append `-SpeechModel whisper-tiny` (or another catalog ID) to check an installed
 speech model without changing your personal settings. The CLI also accepts
-`--speech-model <id>` for `--test` and `--bench`. Cleanup uses Eloq by default.
-Append `-CleanupModel qwen` or `-CleanupModel gemma` to the desktop or model
+`--speech-model <id>` for `--test` and `--bench`. Cleanup uses Qwen by default.
+Append `-CleanupModel eloq` or `-CleanupModel gemma` to the desktop or model
 check to use an installed cleanup model. Check `llm_device` in the model report
 or the GPU layer count in the desktop log. To check both models separately, run
 `cargo test --manifest-path desktop/Cargo.toml --locked local_cleanup_models -- --ignored --nocapture`.

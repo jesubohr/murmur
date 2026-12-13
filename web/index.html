@@ -148,7 +148,7 @@
         <h2 id="privacy-h">Your voice stays on your PC</h2>
         <p class="lead">Murmur transcribes and edits your words on your computer. Once you download the speech model, you can dictate offline.</p>
         <dl class="facts">
-          <div><dt>One download</dt><dd>The speech model takes about 670 MB. The installer includes text cleanup.</dd></div>
+          <div><dt>First download</dt><dd>The speech and cleanup models take about 3 GB.</dd></div>
           <div><dt>25 languages</dt><dd>English, Spanish and 23 more.</dd></div>
           <div><dt>Free</dt><dd>The source is on GitHub under the MIT license.</dd></div>
         </dl>
@@ -164,17 +164,17 @@
             </div>
             <div class="u-row">
               <span class="u-state" data-for="llm" data-state="missing" aria-hidden="true"></span>
-              <div class="u-text"><p class="u-t">Text cleanup</p><p class="u-s" data-s="llm">Eloq included</p></div>
+              <div class="u-text"><p class="u-t">Text cleanup</p><p class="u-s" data-s="llm">Qwen3 4B Instruct</p></div>
               <span class="u-label" data-l="llm">Missing</span>
             </div>
             <div class="u-downloads" id="dl-box">
               <div class="u-row">
-                <div class="u-text"><p class="u-t">Models are missing</p><p class="u-s">Murmur needs to download its speech model before it can transcribe.</p></div>
+                <div class="u-text"><p class="u-t">Models are missing</p><p class="u-s">Download both models to transcribe and clean up text offline.</p></div>
                 <button class="u-btn primary" type="button" id="dl-btn" hidden>Simulate download</button>
               </div>
               <ul class="u-progress" id="dl-list" hidden>
-                <li><div class="u-meta"><span class="u-name">Speech encoder</span><span data-pct="0">0%</span></div><div class="u-track"><div class="u-fill" data-fill="0"></div></div></li>
-                <li><div class="u-meta"><span class="u-name">Speech decoder</span><span data-pct="1">0%</span></div><div class="u-track"><div class="u-fill" data-fill="1"></div></div></li>
+                <li><div class="u-meta"><span class="u-name">Cohere Transcribe 2 Nano</span><span data-pct="0">0%</span></div><div class="u-track"><div class="u-fill" data-fill="0"></div></div></li>
+                <li><div class="u-meta"><span class="u-name">Qwen3 4B Instruct</span><span data-pct="1">0%</span></div><div class="u-track"><div class="u-fill" data-fill="1"></div></div></li>
               </ul>
             </div>
           </div>
@@ -263,12 +263,12 @@
         <div class="how-view" data-view="1">
           <div class="pill" data-pill="busy" data-label="Transcribing"></div>
           <div class="u-group u-pad"><p class="u-tag">Raw transcript</p><p class="u-body">um so the meeting is moved to thursday at three p m and uh please bring the ack me report</p></div>
-          <p class="u-help">NVIDIA Parakeet TDT 0.6B v3 turns the recording into text. It supports English, Spanish and 23 more languages.</p>
+          <p class="u-help">Cohere Transcribe 2 Nano turns the recording into text. It supports English, Spanish and 12 more languages.</p>
         </div>
         <div class="how-view" data-view="2">
           <div class="pill" data-pill="busy" data-label="Polishing"></div>
           <div class="u-group u-pad"><p class="u-tag">You said</p><p class="u-body u-dim">um so the meeting is moved to thursday at three p m and uh please bring the ack me report</p><p class="u-tag accent">Murmur writes</p><p class="u-body">The meeting is moved to Thursday at 3 PM. Please bring the Acme report.</p></div>
-          <p class="u-help">Eloq cleans up your text on the CPU.</p>
+          <p class="u-help">Qwen3 4B Instruct cleans up your text locally.</p>
         </div>
         <div class="how-view" data-view="3">
           <div class="pill" data-pill="done"></div>
@@ -297,7 +297,7 @@
     <div class="faq-row"><h2 id="faq-h">Questions</h2></div>
     <details>
       <summary>What does Murmur download on first launch?</summary>
-      <p>Murmur downloads NVIDIA Parakeet TDT 0.6B v3 for speech recognition (about 670 MB). The installer includes Eloq for offline cleanup.</p>
+      <p>Murmur downloads Cohere Transcribe 2 Nano for speech recognition (528 MB) and Qwen3 4B Instruct for cleanup (2.5 GB).</p>
     </details>
     <details>
       <summary>Which platforms does Murmur support?</summary>
@@ -305,7 +305,7 @@
     </details>
     <details>
       <summary>What hardware does it need?</summary>
-      <p>Murmur can use your graphics card (GPU) to work faster. If you have no suitable GPU, you can set speech recognition to use the processor (CPU) in Settings. Settings also shows which device the cleanup model uses. There is no published minimum specification yet, and the speech model needs about 670 MB of disk space.</p>
+      <p>Murmur can use your graphics card (GPU) to work faster. If you have no suitable GPU, you can set speech recognition to use the processor (CPU) in Settings. Settings also shows which device the cleanup model uses. There is no published minimum specification yet, and the default models need about 3 GB of disk space.</p>
     </details>
     <details>
       <summary>Does anything leave my computer?</summary>
