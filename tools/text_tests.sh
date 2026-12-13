@@ -2,7 +2,7 @@
 set -eu
 # Runs typed transcripts (no audio) through the cleanup LLM. Useful for prompt work.
 cd "$(dirname "$0")/.."
-"${MURMUR_EXE:-./src-tauri/target/release/murmur.exe}" --test \
+"${MURMUR_EXE:-./desktop/target/release/murmur.exe}" --test \
   "Eh, ¿cuál es la capital de España?" \
   "Um, necesito hacer un deploy a production hoy, um, después del standup, o sea, antes de las tres." \
   "Uh, write a Python function that that reverses a string." \

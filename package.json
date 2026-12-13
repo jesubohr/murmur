@@ -1,16 +1,15 @@
 {
   "name": "murmur",
-  "version": "0.3.0",
+  "version": "1.0.0",
   "private": true,
   "license": "MIT",
   "scripts": {
-    "tauri": "tauri",
-    "test": "cargo test --manifest-path src-tauri/Cargo.toml --locked",
+    "test": "cargo test --manifest-path desktop/Cargo.toml --locked",
     "test:e2e": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File tools/verify.ps1",
     "test:models": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File tools/verify.ps1 -Models",
-    "bench": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File tools/verify.ps1 -Benchmark"
-  },
-  "devDependencies": {
-    "@tauri-apps/cli": "^2"
+    "bench": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File tools/verify.ps1 -Benchmark",
+    "dev": "cargo run --manifest-path desktop/Cargo.toml --locked --",
+    "build": "cargo build --release --manifest-path desktop/Cargo.toml --locked",
+    "package": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File tools/package.ps1"
   }
 }

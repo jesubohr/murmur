@@ -7,7 +7,7 @@ native binaries. Run these commands from the project root. You can also use
 | Command | What it checks |
 | --- | --- |
 | `pnpm test` | Audio decoding, speech thresholds, resampling, transcript splitting, cleanup fallback, and typed input. GitHub Actions runs the Rust suite on PRs and pushes to main. |
-| `pnpm run test:e2e` | App startup, Escape cancellation, hold and toggle recording, overlay rendering, transcription, cleanup, history, delivery to a file, and shutdown. |
+| `pnpm run test:e2e` | App startup, Escape cancellation, hold and toggle recording, overlay rendering, transcription, cleanup, history, delivery to a file, Settings open and reopen, and shutdown. |
 | `pnpm run test:models` | Ten WAV files and one typed Spanish question. Checks cleanup and key phrases, then prints stage timings. Review the two Spanish WAV results manually because the English voice distorts them. |
 | `pnpm run bench` | First inference and median of five warm runs on the same ten-second clip for CPU and DirectML. Requires a discrete GPU. |
 
@@ -20,22 +20,22 @@ speech model without changing your personal settings. The CLI also accepts
 Append `-CleanupModel qwen` or `-CleanupModel gemma` to the desktop or model
 check to use an installed cleanup model. Check `llm_device` in the model report
 or the GPU layer count in the desktop log. To check both models separately, run
-`cargo test --manifest-path src-tauri/Cargo.toml --locked local_cleanup_models -- --ignored --nocapture`.
+`cargo test --manifest-path desktop/Cargo.toml --locked local_cleanup_models -- --ignored --nocapture`.
 This test reuses installed weights and downloads any missing ones to a temporary
 folder (up to 3.3 GB). It checks that both models preserve a dictated question.
 Run one check at a time. Compare benchmarks on the same machine under similar
 load. The debug build timings help identify changes during development.
 
 Keep Windows unlocked for the desktop check. It sends F24 and Escape to the
-global shortcut handler and briefly shows the overlay. Avoid typing or
-dictating during the run. The debug build uses a separate app identifier
-and a fresh profile under `src-tauri/target/verification/<run-id>`. It reads
+global shortcut handler and briefly shows the overlay and Settings. Avoid typing or
+dictating during the run. The debug build uses a separate instance lock
+and a fresh profile under `desktop/target/verification/<run-id>`. It reads
 the installed models, decodes a WAV without opening the microphone, and
 writes delivery to a file. The check leaves the clipboard alone.
 
 The runner prints the artifact directory and removes the large model cache
 after each run. Inspect `logs/murmur.log`,
-`history.jsonl`, `listening.png`, and `processing.png` for desktop failures.
+`history.jsonl`, `listening.png`, `processing.png`, `settings-open.png`, and `settings-reopen.png` for desktop failures.
 The screenshot check detects blank output. Inspect layout and text manually.
 Model and benchmark runs save `report.json` and `bench.json`, respectively.
 The older Notepad check below still covers real paste manually.
@@ -49,8 +49,8 @@ changes for this cleanup.
 
 ### Original automated tests
 
-Run `cargo test --manifest-path src-tauri/Cargo.toml --locked` from the project
-root. The four tests in `src-tauri/src/pipeline.rs` protect core transcript
+Run `cargo test --manifest-path desktop/Cargo.toml --locked` from the project
+root. The four tests in `desktop/src/pipeline.rs` protect core transcript
 behavior:
 
 | Test | Reason to keep |
@@ -113,11 +113,11 @@ Removed cases:
   person must inspect the app log to judge the result.
 - `tests/clip_10s.wav` remains available for a single-clip smoke check or benchmark.
 - CLI `--test` and `--bench` modes support model diagnosis and CPU/GPU comparison.
-- `ui/mock.js` supports browser previews; it is not an automated test suite.
+- `pnpm run dev --preview` opens a Rune preview without loading personal history or starting the speech engines.
 
 ## Coverage limits at the time of the review
 
-The release workflow builds the installer but does not run `cargo test`. The
+The release workflow builds the native Cargo application and the current-user NSIS installer but does not run `cargo test`. The
 manual checks do not replace automated regression coverage for recording state,
 clipboard restoration, file transcription cancellation, history persistence,
 audio decoding/resampling, model download integrity, or model-server recovery.
@@ -128,7 +128,7 @@ for those existing gaps.
 ## Verification of this cleanup
 
 - All four Rust tests passed, and `cargo build --manifest-path
-  src-tauri/Cargo.toml --locked` succeeded.
+  desktop/Cargo.toml --locked` succeeded.
 - Shell and PowerShell syntax checks passed. The generator's ten clip names
   match the ten remaining WAV files.
 - The current debug build processed all ten audio clips and eight typed inputs

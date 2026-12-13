@@ -12,15 +12,14 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v5
-      # ort-sys 2.0.0-rc.12 expects this Cargo output directory layout.
       - uses: dtolnay/rust-toolchain@stable
         with:
-          toolchain: 1.93.1
+          toolchain: 1.99.1
       - uses: swatinem/rust-cache@v2
         with:
-          workspaces: src-tauri
+          workspaces: desktop
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
       - run: powershell -File tools/fetch_binaries.ps1
-      - run: cargo test --manifest-path src-tauri/Cargo.toml --locked
+      - run: cargo test --manifest-path desktop/Cargo.toml --locked

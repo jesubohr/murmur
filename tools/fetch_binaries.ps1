@@ -6,7 +6,7 @@ $ProgressPreference = "SilentlyContinue"
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 
 $root = Split-Path $PSScriptRoot -Parent
-$llamaDir = Join-Path $root "src-tauri\resources\llama"
+$llamaDir = Join-Path $root "desktop\resources\llama"
 $llamaUrl = "https://github.com/ggml-org/llama.cpp/releases/download/b11741/llama-b11741-bin-win-vulkan-x64.zip"
 $llamaSha = "1981b9898b68dc6637077d6c618effaa350f5939ee75e9a4d803508708413ab5"
 $llamaFiles = @(
@@ -17,12 +17,12 @@ $llamaFiles = @(
     "ggml-vulkan.dll", "ggml.dll", "libomp.dll", "llama-common.dll", "llama-server-impl.dll",
     "llama-server.exe", "llama.dll", "mtmd.dll"
 )
-$transcribeDir = Join-Path $root "src-tauri\resources\transcribe"
+$transcribeDir = Join-Path $root "desktop\resources\transcribe"
 $transcribeName = "transcribe-native-windows-x86_64-cpu-vulkan"
 $transcribeUrl = "https://github.com/handy-computer/transcribe.cpp/releases/download/v0.6.0/transcribe-native-0.6.0-windows-x86_64-cpu-vulkan.tar.gz"
 $transcribeSha = "d30604227513b5b6545544940806379b5d4e2349efd47265d4db6611cdab453f"
-$eloqDir = Join-Path $root "src-tauri\resources\eloq"
-$dmlDir = Join-Path $root "src-tauri\dml"
+$eloqDir = Join-Path $root "desktop\resources\eloq"
+$dmlDir = Join-Path $root "desktop\dml"
 
 $revision = "4f0b555f4ec88e2888abc3a489063e1ecc18cc58"
 $eloqSha = "c4c9b409b8d721780d0f18e972c995a209af466ecf30461e94a23270d5724463"

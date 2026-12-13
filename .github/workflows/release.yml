@@ -1,45 +1,40 @@
-# Builds the installer and attaches it to a draft GitHub release when a version tag (v1.2.3) is pushed.
+# Attach the installer to a draft release when a version tag is pushed.
 name: Release
-
 on:
   push:
     tags: ["v*"]
-
 permissions:
   contents: write
-
 jobs:
   release:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v5
-
-      - uses: actions/setup-node@v5
-        with:
-          node-version: lts/*
-          cache: npm
-
-      # ort-sys 2.0.0-rc.12 expects this Cargo output directory layout.
       - uses: dtolnay/rust-toolchain@stable
         with:
-          toolchain: 1.93.1
-
+          toolchain: 1.99.1
       - uses: swatinem/rust-cache@v2
         with:
-          workspaces: src-tauri
-
-      - run: npm ci
-
+          workspaces: desktop
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
       - run: powershell -File tools/fetch_binaries.ps1
-
-      - uses: tauri-apps/tauri-action@v0
+      - run: choco install nsis --no-progress -y
+      - run: powershell -File tools/package.ps1
+      - name: Create draft release
+        shell: pwsh
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        with:
-          tauriScript: npm run tauri
-          tagName: ${{ github.ref_name }}
-          releaseName: Murmur ${{ github.ref_name }}
-          releaseDraft: true
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $draft = gh release view $env:GITHUB_REF_NAME --json isDraft --jq .isDraft 2>$null
+          if ($LASTEXITCODE -ne 0) {
+            gh release create $env:GITHUB_REF_NAME --draft --title "Murmur $env:GITHUB_REF_NAME" --generate-notes
+            if ($LASTEXITCODE -ne 0) { throw 'Release creation failed' }
+          } elseif ($draft -ne 'true') {
+            Write-Host "Keeping the published installer."
+            exit 0
+          }
+          $installer = Get-Item "desktop/target/release/bundle/nsis/Murmur_$($env:GITHUB_REF_NAME.Substring(1))_x64-setup.exe"
+          gh release upload $env:GITHUB_REF_NAME $installer.FullName --clobber
+          if ($LASTEXITCODE -ne 0) { throw 'Installer upload failed' }

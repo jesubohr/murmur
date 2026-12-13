@@ -40,7 +40,7 @@ You can also get text from a recording, such as a meeting or a voice memo.
 
 1. Open Settings and go to **Transcribe**.
 2. Choose if Murmur cleans up the text. Turn off **Clean up with AI** to keep the exact words from the speech recognition.
-3. Click **Choose audio file**, or drop a file on the window. Murmur reads MP3, WAV, M4A, AAC, MP4, FLAC, and OGG (Vorbis) files. This only selects the file. Click **Change** or drop another file to select a different one.
+3. Click **Choose audio file**, or drop a file on the window. Murmur reads MP3, WAV, M4A, AAC, MP4, FLAC, and OGG (Vorbis) files. This only selects the file. Click **Change file** or drop another file to select a different one.
 4. Click **Transcribe**. To stop, click **Cancel**. Murmur stops after the current speech recognition or cleanup request finishes and keeps the file selected.
 5. When Murmur is done, copy the text or save it as a `.txt` file. A short message confirms the copy or the save. The result is also in the History. The file stays selected, so you can click **Transcribe** again, for example with **Clean up with AI** turned off.
 
@@ -83,12 +83,12 @@ Open Settings from the tray icon.
 - **Speech recognition model**: download and select a model in **Engine**. Downloads stay on your computer for reuse.
 - **STT device**: GPU or CPU. STT means speech to text, the speech recognition step. Parakeet uses DirectML on the discrete GPU. The other speech models use Vulkan when available and fall back to the CPU. A discrete GPU is a separate graphics card. DirectML is a Microsoft technology that runs models on the GPU.
 - **AI cleanup**: on or off. You can also change this in the tray menu.
-- **Vocabulary**: names and terms that the language model must spell exactly. "Find terms in your text" suggests terms from text you paste or open (`.txt`, `.md`, `.srt`, `.vtt`). Murmur does not keep that text.
-- **Replacements**: exact text replacements that Murmur applies after the cleanup.
+- **Dictionary > Vocabulary**: names and terms that the language model must spell exactly. "Find terms in text" suggests terms from text you paste or open (`.txt`, `.md`, `.srt`, `.vtt`). Murmur does not keep that text.
+- **Dictionary > Replacements**: exact text replacements that Murmur applies after the cleanup.
 - **Paste mode**: paste (Murmur presses Ctrl+V, then restores your clipboard) or clipboard only.
 - **Sounds**: start and stop beeps.
 - **Launch at login**: off by default.
-- **History**: the last results with a copy button, the raw text, and the timings. Delete an item with the X button. For 10 seconds you can restore it with **Undo** or Ctrl+Z.
+- **History**: the last results with a copy button, the raw text, and the timings. Use the trash button to delete an item. For 10 seconds you can restore it with **Undo** or Ctrl+Z.
 
 ## Where Murmur keeps its files 📁
 
@@ -114,20 +114,22 @@ Pipeline: hotkey, microphone, 16 kHz mono, speech to text with the selected loca
 
 ## Rebuild
 
-Needs Python 3.11 or newer with pip, Rust (MSVC), Node.js, and Visual Studio Build Tools.
+Needs Python 3.11 or newer with pip, Rust 1.99.1 (MSVC), NSIS, and Visual Studio Build Tools. Node.js runs the model report checks and optional package scripts.
 
 ```
-npm install
 powershell -File tools/fetch_binaries.ps1     # Eloq, llama.cpp, transcribe.cpp and DirectML, use -Force to download again
-npx tauri build          # NSIS installer: src-tauri/target/release/bundle/nsis/
+cargo build --release --locked --manifest-path desktop/Cargo.toml
+powershell -File tools/package.ps1 # desktop/target/release/bundle/nsis/
 ```
 
-Install per user: `Murmur_0.1.0_x64-setup.exe /S`. The app goes to `%LOCALAPPDATA%\Murmur`.
+Quit Murmur from the tray before upgrading. The installer updates the existing per-user install and preserves settings, history, models, and logs. Uninstall also keeps these data.
+
+Install per user: `Murmur_1.0.0_x64-setup.exe /S`. The app goes to `%LOCALAPPDATA%\Murmur`.
 
 ## Release
 
-1. Set the same new version in `package.json`, `src-tauri/Cargo.toml`, and `src-tauri/tauri.conf.json`.
-2. Commit, then push a tag: `git tag v0.3.0 && git push origin v0.3.0`.
+1. Set the same new version in `package.json` and `desktop/Cargo.toml`.
+2. Commit, then push a tag: `git tag v1.0.0 && git push origin v1.0.0`.
 3. `.github/workflows/release.yml` builds the installer and attaches it to a draft release. Write the notes and publish the draft on GitHub.
 
 The fetch script verifies the Python, Eloq, llama.cpp, transcribe.cpp, and DirectML archives and installs the Python dependencies into the app resources. End users do not need Python.
@@ -153,56 +155,25 @@ murmur.exe --bench clip.wav [--out result.json]     # encoder on CPU and on the 
 - **Speech recognition** uses [transcribe.cpp 0.6.0](https://github.com/handy-computer/transcribe.cpp/releases/tag/v0.6.0) with Q8_0 weights on CPU or Vulkan for the optional models. Murmur splits recordings near quiet points every 18 to 20 seconds.
 - **Parakeet** uses `ort` 2.0.0-rc.12 with the DirectML provider on the DXGI adapter with the most dedicated memory (the RX 6600). The mel preprocessor and the small decoder run on the CPU. DirectML recompiles the encoder for every new input length and keeps only one compiled shape, so on the GPU the encoder always gets 1280 frames (padded), and longer audio is split at the quietest point into chunks of at most 12 s. On the CPU, audio longer than 60 s is split the same way. Audio files are decoded with `symphonia`. The cleanup gets long transcripts in parts of at most 1200 characters.
 - **Cleanup**: With Eloq selected, Murmur starts the bundled Eloq process and sends JSON Lines through private pipes. Eloq uses style 0.5, the configured vocabulary, and the English or Spanish editor. For Qwen and Gemma, Murmur starts llama.cpp on the loopback interface. A Windows job ends the process when Murmur exits.
-- **Start**: `main` starts the logger first. When the models exist and no other Murmur runs (named mutex), the models load before Tauri builds its windows. The Settings window is created when it is first opened. The saved encoder graph makes later starts faster.
+- **Start**: `main` starts the logger first. When the models exist and no other Murmur runs (named mutex), the models load on worker threads as Rune starts. The Settings window is created when it is first opened. The saved encoder graph makes later starts faster.
 - **Threads**: the hotkey handler only sends messages. One worker thread owns the recording state machine; STT and cleanup run on separate threads.
 
-## UI contract (backend to frontend)
+## Native desktop
 
-The frontend is in `ui/` (plain HTML, CSS and JS, `withGlobalTauri`). Windows: `settings` (`settings.html`) and `overlay` (`overlay.html`, transparent, always on top, no focus, ignores the mouse, shown only while the pipeline is active).
+Murmur uses [Rune](https://github.com/anomalyco/rune) with [Rune UI](https://www.nishantg.com/project/rune-ui). The Rust app starts in the system tray. Opening Settings creates a Rune window. Closing it releases the window's GPU resources. The click-through recording overlay uses Rune's CPU renderer and never takes keyboard focus.
 
-Commands (call with `window.__TAURI__.core.invoke`, arguments in camelCase):
+- `desktop/src/app.rs` runs recording, downloads, and file transcription. The UI calls Rust methods and receives typed events.
+- `desktop/src/platform.rs` owns the tray, global shortcuts, single-instance messages, and startup registration on Windows.
+- `desktop/src/desktop.rs` defines the window, navigation, and light and dark themes. The page views and overlay live in `desktop/src/desktop/`.
+- `desktop/src/ui/` contains the Rune UI registry components and fonts. Keep the Rune revision and Cargo patches aligned with the [component library](https://github.com/NishantEC/rune-ui). The registry records the installed versions in `desktop/rune-ui.lock`.
 
-- `get_settings() -> Settings`
-- `save_settings({ settings }) -> Settings` (applies live: hotkey, microphone, STT device, autostart; error string for an invalid hotkey)
-- `get_status() -> Status`
-- `list_input_devices() -> string[]`
-- `get_history({ limit }) -> HistoryEntry[]` (newest first)
-- `clear_history()`
-- `delete_history({ id })` (removes one entry; error string when the file cannot be written)
-- `set_hotkey_capture({ active })` (while true, the global hotkey is unregistered so the UI can record a key combination)
-- `installed_cleanup_models()` and `download_cleanup_model({ model })`
-- `download_models()` (progress through events)
-- `open_log_folder()`
-- `pick_audio_file() -> string|null` (native file dialog, audio files only)
-- `save_text_file({ name, text }) -> string|null` (native Save dialog; returns the saved file name, or null when cancelled)
-- `transcribe_file({ path, cleanup }) -> HistoryEntry` (`cleanup` applies to this file only; error string when the file has no speech or cannot be read; rejects with `"Cancelled"` after `cancel_transcription()`, and then adds nothing to the history)
-- `cancel_transcription()` (stops the running `transcribe_file` after the current speech recognition or cleanup request finishes)
-
-Types (camelCase):
-
-```
-Settings { hotkey, inputDevice: string|null, sttDevice: "gpu"|"cpu", cleanupEnabled, cleanupModel: "eloq"|"qwen"|"gemma", vocabulary: string[],
-           replacements: { from, to }[], pasteMode: "paste"|"clipboard", sounds, launchAtLogin }
-Status { stt: ComponentStatus, llm: ComponentStatus, sttDeviceActive, llmDevice, modelsMissing, version }
-ComponentStatus { state: "loading"|"ready"|"error"|"missing", message: string|null }
-HistoryEntry { id, timestamp /* RFC 3339, UTC */, raw, cleaned, sttMs, llmMs, totalMs, cleanupUsed }
-```
-
-Events (to all windows):
-
-- `pipeline-state`: `{ state: "idle"|"listening"|"transcribing"|"polishing"|"done"|"error"|"cancelled", message, mode: "hold"|"toggle"|null }`
-- `mic-level`: number 0 to 1, about 20 per second, only while listening
-- `status-changed`: `Status`
-- `cleanup-progress`: `{ model, downloaded, total }`
-- `download-progress`: `{ file, downloaded, total, done, error }` (`done` is true when one file is complete; all models are present when `status-changed` reports `modelsMissing: false`)
-- `history-added`: `HistoryEntry`
-- `settings-changed`: `Settings` (for example when the tray toggles AI cleanup)
-- `file-progress`: `{ stage: "transcribing"|"polishing", progress }` (`progress` is 0 to 1, only during `transcribe_file`)
+Run `pnpm run dev --preview` to open a settings preview without starting the tray or models. Add `--scene dictionary --theme dark --snap tests/dictionary.png` to render a page without opening a window. Available scenes include `general`, `transcribe`, `history`, `cleanup`, `dictionary`, and `engine`.
 
 ## Third-party components
 
 | Component | License |
 | --- | --- |
+| [Rune](https://github.com/anomalyco/rune) and [Rune UI](https://github.com/NishantEC/rune-ui) | MIT |
 | [Python](https://www.python.org/) and [NumPy](https://numpy.org/) | PSF and BSD |
 | [ONNX Runtime](https://github.com/microsoft/onnxruntime) through the [`ort`](https://github.com/pykeio/ort) crate | MIT (ONNX Runtime), MIT or Apache-2.0 (`ort`) |
 | [DirectML](https://www.nuget.org/packages/Microsoft.AI.DirectML/1.15.4) (Microsoft) | Microsoft Software License Terms, which allow redistribution in applications that run on Windows |

@@ -1,11 +1,11 @@
 node_modules/
-src-tauri/target/
-src-tauri/gen/schemas/
+desktop/target/
+desktop/.rune-ui/
 
 # Third-party binaries (tools/fetch_binaries.ps1)
-src-tauri/resources/llama/
-src-tauri/resources/eloq/
-src-tauri/dml/
+desktop/resources/llama/
+desktop/resources/eloq/
+desktop/dml/
 
 # Local test output and screenshots
 tests/last_*.json
@@ -22,3 +22,4 @@ tests/*.png
 
 # Local landing page design checks
 .taste-skill/
+desktop/gen/schemas/

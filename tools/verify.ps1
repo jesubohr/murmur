@@ -4,11 +4,11 @@ $created = $false
 $lock = [Threading.Mutex]::new($false, "Local\MurmurVerification", [ref]$created)
 if (!$created) { throw "Another Murmur verification is running" }
 Set-Location (Join-Path $PSScriptRoot "..")
-cargo build --locked --manifest-path src-tauri/Cargo.toml
+cargo build --locked --manifest-path desktop/Cargo.toml
 if ($LASTEXITCODE) { throw "Build failed" }
 
-$exe = (Resolve-Path src-tauri/target/debug/murmur.exe).Path
-$run = Join-Path $PWD "src-tauri\target\verification\$([guid]::NewGuid())"
+$exe = (Resolve-Path desktop/target/debug/murmur.exe).Path
+$run = Join-Path $PWD "desktop\target\verification\$([guid]::NewGuid())"
 New-Item -ItemType Directory -Path $run | Out-Null
 Write-Host "Artifacts in $run"
 $env:MURMUR_TEST_DIR = $run
@@ -38,15 +38,51 @@ function Send-TestKey([byte]$Key, [int]$Duration = 90) {
 }
 
 function Test-Desktop {
+    & $exe --preview --script tests/settings.json --at 1.6 --tree "$run/dictionary.json" --snap "$run/dictionary.png"
+    if ($LASTEXITCODE) { throw "Rune dictionary preview failed" }
+    $dictionary = (Get-Content "$run/dictionary.json" -Raw -Encoding UTF8 | ConvertFrom-Json).elements
+    if (!($dictionary | Where-Object { $_.key -eq 'remove-term-0' -and $_.label -eq 'Remove Rune' })) {
+        throw "Adding a vocabulary term failed"
+    }
+    & $exe --preview --script tests/settings.json --at 2.5 --tree "$run/general.json" --snap "$run/general.png"
+    if ($LASTEXITCODE) { throw "Rune settings preview failed" }
+    $general = (Get-Content "$run/general.json" -Raw -Encoding UTF8 | ConvertFrom-Json).elements
+    if (!($general | Where-Object { $_.key -eq 'shortcut-keys' -and $_.label -eq 'Ctrl Shift K' })) {
+        throw "Shortcut capture failed"
+    }
+    Write-Host "PASS Rune navigation, shortcut capture, and vocabulary"
     Add-Type -ReferencedAssemblies System.Drawing -TypeDefinition @"
 using System;
 using System.Drawing;
 using System.Runtime.InteropServices;
+using System.Text;
 public class TestKeys {
     [DllImport("user32.dll")] public static extern void keybd_event(byte key, byte scan, uint flags, UIntPtr extra);
     [DllImport("user32.dll")] static extern bool GetClientRect(IntPtr window, out Rectangle rect);
     [DllImport("user32.dll")] static extern bool PrintWindow(IntPtr window, IntPtr dc, uint flags);
     [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr window);
+    [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(IntPtr window, out int pid);
+    [DllImport("user32.dll", CharSet=CharSet.Unicode)] private static extern int GetWindowText(IntPtr window, StringBuilder title, int count);
+    [DllImport("user32.dll")] private static extern bool EnumWindows(Visit visit, IntPtr data);
+    [DllImport("user32.dll")] private static extern bool PostMessage(IntPtr window, uint message, IntPtr w, IntPtr l);
+    private delegate bool Visit(IntPtr window, IntPtr data);
+    public static IntPtr Settings(int appId) {
+        IntPtr result = IntPtr.Zero;
+        EnumWindows(delegate(IntPtr window, IntPtr data) {
+            int pid;
+            GetWindowThreadProcessId(window, out pid);
+            if (pid != appId || !IsWindowVisible(window)) return true;
+            var title = new StringBuilder(64);
+            GetWindowText(window, title, title.Capacity);
+            if (title.ToString() != "Murmur") return true;
+            result = window;
+            return false;
+        }, IntPtr.Zero);
+        return result;
+    }
+    public static bool Close(IntPtr window) {
+        return PostMessage(window, 0x0010, IntPtr.Zero, IntPtr.Zero);
+    }
     public static void Capture(IntPtr window, string path) {
         Rectangle rect;
         if (!IsWindowVisible(window) || !GetClientRect(window, out rect)) throw new Exception("Overlay unavailable");
@@ -98,7 +134,7 @@ public class TestKeys {
                 Start-Sleep -Milliseconds 400
                 [TestKeys]::Capture($overlay, "$run/listening.png")
                 Send-TestKey $f24
-                Wait-EventLogEntry 'Pipeline polishing'
+                Wait-EventLogEntry 'Pipeline transcribing'
                 [TestKeys]::Capture($overlay, "$run/processing.png")
             }
             Wait-EventLogEntry '(?s)Pipeline listening hold.*Pipeline transcribing.*Pipeline polishing.*Pipeline done.*Pipeline idle'
@@ -113,6 +149,25 @@ public class TestKeys {
                 $text -notmatch 'capital of France' -or $text -match 'Paris') { throw "Unexpected $mode output: $text" }
             Remove-Item -LiteralPath "$run/delivery.txt"
             Write-Host "PASS $mode ($($last.totalMs) ms) $text"
+        }
+        foreach ($action in "open","reopen") {
+            $second = [Diagnostics.Process]::Start($start)
+            if (!$second.WaitForExit(10000) -or $second.ExitCode) { throw "Secondary launch failed" }
+            $timer = [Diagnostics.Stopwatch]::StartNew()
+            while (!($window = [TestKeys]::Settings($app.Id)).ToInt64()) {
+                if ($timer.Elapsed.TotalSeconds -gt 10) { throw "Settings did not $action" }
+                Start-Sleep -Milliseconds 100
+            }
+            Start-Sleep -Milliseconds 700
+            [TestKeys]::Capture($window, "$run/settings-$action.png")
+            if (![TestKeys]::Close($window)) { throw "Cannot close Settings" }
+            $timer.Restart()
+            while ([TestKeys]::IsWindowVisible($window)) {
+                if ($timer.Elapsed.TotalSeconds -gt 5) { throw "Settings stayed open" }
+                Start-Sleep -Milliseconds 100
+            }
+            if ($app.HasExited) { throw "Closing Settings stopped Murmur" }
+            Write-Host "PASS Settings $action and close"
         }
         $start.Arguments = "--quit"
         $quit = [Diagnostics.Process]::Start($start)

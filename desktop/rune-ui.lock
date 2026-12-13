@@ -1,0 +1,107 @@
+# rune-ui.lock: what `rune-ui` copied into this app, and each file's hash as written. Kept by `rune-ui add`; commit it.
+version = 1
+rune = "53f6d36a96439d357a6f2a2560383d7b9e9ec9c2"
+
+[[item]]
+name = "base"
+version = "0.9.0"
+files = [
+  { target = "src/ui/base.rs", sha256 = "266aa194360563641bd8874f9930d494cd913d67abf7dc33196af1844bc47dd9" },
+]
+
+[[item]]
+name = "button"
+version = "0.9.0"
+files = [
+  { target = "src/ui/button.rs", sha256 = "decd1ed00683c3a1f69d5bd4bd0eaf4e2473acdad0afd9e76931178c89a382cc" },
+]
+
+[[item]]
+name = "font_dm_sans"
+version = "0.8.0"
+files = [
+  { target = "src/ui/font_dm_sans/mod.rs", sha256 = "ebc4ba089daa0f795a972bd1dd47e6ddabae369700d1f875f11fa4fb982d8b1f" },
+  { target = "src/ui/font_dm_sans/DMSans-Variable.ttf", sha256 = "8cd08d97e89c24d0aa92edd2f0f4c8ee6195eee9b7c9f154865a58b02f0c1c0d" },
+  { target = "src/ui/font_dm_sans/OFL.txt", sha256 = "9af36190332437f5ecd09974de43c1f7c77a310a996cdd8ceb25628b458840e1" },
+]
+
+[[item]]
+name = "font_inter"
+version = "0.8.0"
+files = [
+  { target = "src/ui/font_inter/mod.rs", sha256 = "f6a49881166f06b6dacad5cf5888b81d9fd790f34a448fef650e11fa1a3f2598" },
+  { target = "src/ui/font_inter/Inter-Regular.ttf", sha256 = "40d692fce188e4471e2b3cba937be967878f631ad3ebbbdcd587687c7ebe0c82" },
+  { target = "src/ui/font_inter/Inter-Medium.ttf", sha256 = "97ad806f526e41546d46365bb3a393145f75b7b1568913db74549ad8b8dba872" },
+  { target = "src/ui/font_inter/Inter-SemiBold.ttf", sha256 = "78a843fade9d4612a5567302fb595b56976eb5fcebf4fea5a5912d638bafcde3" },
+  { target = "src/ui/font_inter/OFL.txt", sha256 = "262481e844521b326f5ecd053e59b98c8b2da78c8ee1bdbb6e8174305e54935a" },
+]
+
+[[item]]
+name = "icons"
+version = "0.9.0"
+files = [
+  { target = "src/ui/icons.rs", sha256 = "a29256727fe1c39a235d621be84749ef81e27338a62d70de8f88db7f889cf2eb" },
+]
+
+[[item]]
+name = "input"
+version = "0.5.0"
+files = [
+  { target = "src/ui/input.rs", sha256 = "eadd71e6ef1b47c9fd301480b71f16a0241d3e23231bff869df77a254d6cd459" },
+]
+
+[[item]]
+name = "kbd"
+version = "0.11.0"
+files = [
+  { target = "src/ui/kbd.rs", sha256 = "13e0c638c947b3cd15ca67d640a635eb9e5f6a179e7a5139af67e00b903cc64b" },
+]
+
+[[item]]
+name = "popup"
+version = "0.10.1"
+files = [
+  { target = "src/ui/popup.rs", sha256 = "f6ebb6f871070e0920d4a58bf76a711d7cbcd0f386cd5f705d13cf6570fb637a" },
+]
+
+[[item]]
+name = "progress"
+version = "0.5.0"
+files = [
+  { target = "src/ui/progress.rs", sha256 = "8c0427bbdf35dd82a66ef0e03111202f42f4aec1f6c5d62279991f0e4bf7d4ae" },
+]
+
+[[item]]
+name = "segmented_control"
+version = "0.8.0"
+files = [
+  { target = "src/ui/segmented_control.rs", sha256 = "ee8c1c5861cf90455f46d6ee63146683dbcc3181091a16cf9bba5e0aafa1c844" },
+]
+
+[[item]]
+name = "select"
+version = "0.6.1"
+files = [
+  { target = "src/ui/select.rs", sha256 = "890998a3c96de3e56dbc61b9aa29385847494afacff0cba277ca3db3d60376b1" },
+]
+
+[[item]]
+name = "sidebar"
+version = "0.11.0"
+files = [
+  { target = "src/ui/sidebar.rs", sha256 = "ad622b74498c832e6502a95b21d8f35d3a07e058af907b854c43ab7859a93405" },
+]
+
+[[item]]
+name = "switch"
+version = "0.5.0"
+files = [
+  { target = "src/ui/switch.rs", sha256 = "ec8172f0860274040da559330deae6c1880ceca115dde1b0593af2342bceb518" },
+]
+
+[[item]]
+name = "textarea"
+version = "0.11.0"
+files = [
+  { target = "src/ui/textarea.rs", sha256 = "76ee92d1504f207a8f561030f35b8a30ca190d136b29ec248c0380e5e3faf9a1" },
+]
