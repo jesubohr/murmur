@@ -6,17 +6,16 @@ use crate::{
     },
 };
 use rune::{
-    Align, App, Cx, El, OverlayHandle, OverlayOptions, OverlaySpec, RendererKind, ScreenEdge, el,
-    row, text,
+    Align, App, Curve, Cx, Easing, El, OverlayHandle, OverlayOptions, OverlaySpec, RendererKind,
+    ScreenEdge, Spring, SpringPair, Transition, el, row, text,
 };
-use rune_ui_style::{hex, tabular};
+use rune_ui_style::hex;
 use std::time::{Duration, Instant};
 
 #[derive(Default)]
 pub(super) struct Hud {
     stage: String,
     message: Option<String>,
-    hands_free: bool,
     since: Option<Instant>,
     seconds: u64,
     bars: [f32; 14],
@@ -69,15 +68,15 @@ pub(super) fn attach(shell: &mut App<super::Desktop>) -> OverlayHandle<Hud> {
     shell.overlay(spec, Hud::default())
 }
 
-pub(super) fn pipeline(
-    hud: &OverlayHandle<Hud>,
-    stage: String,
-    message: Option<String>,
-    mode: Option<String>,
-) {
+pub(super) fn pipeline(hud: &OverlayHandle<Hud>, stage: String, message: Option<String>) {
     let idle = stage == "idle";
     hud.update(move |s, tx| {
-        tx.settle();
+        if idle || s.stage.is_empty() || s.stage == "idle" {
+            tx.settle();
+        } else if s.stage != stage {
+            tx.animated();
+            tx.motion_curve(Curve::tween(0.2, Easing::EASE_OUT));
+        }
         if stage == "listening" {
             if s.since.is_none() {
                 s.bars.fill(0.);
@@ -87,7 +86,6 @@ pub(super) fn pipeline(
         } else {
             s.since = None;
         }
-        s.hands_free = mode.as_deref() == Some("toggle");
         s.stage = stage;
         s.message = message;
     });
@@ -101,35 +99,33 @@ fn view(s: &Hud, _: &mut Cx<Hud>) -> El {
             .font(rune::tok::type_::LABEL)
             .color(hex("#faf8ff"))
     };
-    let mut pill = row()
-        .key(format!("recording-{}", s.stage))
-        .center_y()
-        .gap(12.)
+    let pill = row()
+        .key("recording")
+        .center()
         .px(18.)
         .min_h(42.)
         .max_w(298.)
         .radius(22.)
         .fill(hex("#201d2b"))
         .border(1., hex("#514560"));
+    let mut content = row()
+        .key(format!("recording-{}", s.stage))
+        .center_y()
+        .gap(12.)
+        .max_w(260.)
+        .transition(
+            Transition::push(rune::Edge::Bottom)
+                .springs(SpringPair::new(Spring::new(0.16, 0.), Spring::new(0.1, 0.))),
+        );
     match s.stage.as_str() {
         "listening" => {
             let mut wave = row().center_y().gap(2.);
             for level in s.bars {
                 wave = wave.child(el().size(3., 4. + 19. * level).radius(1.5).fill(purple));
             }
-            pill = pill
-                .child(wave)
-                .child(
-                    row().w(40.).center().child(
-                        label(format!("{}:{:02}", s.seconds / 60, s.seconds % 60))
-                            .font(tabular(rune::tok::type_::LABEL)),
-                    ),
-                )
-                .child(
-                    text(if s.hands_free { "Hands-free" } else { "Hold" })
-                        .font(rune::tok::type_::LABEL)
-                        .color(purple),
-                );
+            let timer = label(format!("{}:{:02}", s.seconds / 60, s.seconds % 60))
+                .font(rune::tok::type_::LABEL.family(rune::tok::Family::Named("Geist Mono")));
+            content = content.child(wave).child(row().w(44.).center().child(timer));
         }
         "transcribing" | "polishing" => {
             let stage = if s.stage == "polishing" {
@@ -137,12 +133,12 @@ fn view(s: &Hud, _: &mut Cx<Hud>) -> El {
             } else {
                 "Transcribing"
             };
-            pill = pill
+            content = content
                 .child(spinner(16., purple, stage))
                 .child(label(stage.into()));
         }
         "error" => {
-            pill = pill.child(glyph(&icons::WARNING, 16., purple)).child(
+            content = content.child(glyph(&icons::WARNING, 16., purple)).child(
                 label(s.message.clone().unwrap_or_default())
                     .wrap()
                     .shrink()
@@ -150,15 +146,15 @@ fn view(s: &Hud, _: &mut Cx<Hud>) -> El {
             )
         }
         "cancelled" => {
-            pill = pill
+            content = content
                 .child(glyph(&icons::CLOSE, 16., purple))
                 .child(label("Canceled".into()))
         }
         _ => {
-            pill = pill
+            content = content
                 .child(glyph(&icons::CHECK, 16., purple))
                 .child(label("Done".into()))
         }
     }
-    row().w_full().h_full().center().child(pill)
+    row().w_full().h_full().center().child(pill.child(content))
 }

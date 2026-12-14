@@ -53,7 +53,7 @@
     <h1 id="hero-h">You speak.<br>Murmur types.</h1>
     <p>Turn your voice into clean text in any app.<br>Free and open source. Everything runs on your PC.</p>
     <div class="actions">
-      <a class="btn" href="download.html"><svg width="17" height="17" viewBox="0 0 18 18" fill="currentColor" aria-hidden="true"><path d="M0 0h8.3v8.3H0zm9.7 0H18v8.3H9.7zM0 9.7h8.3V18H0zm9.7 0H18V18H9.7z"/></svg>Download for Windows</a>
+      <a class="btn" href="/download"><svg width="17" height="17" viewBox="0 0 18 18" fill="currentColor" aria-hidden="true"><path d="M0 0h8.3v8.3H0zm9.7 0H18v8.3H9.7zM0 9.7h8.3V18H0zm9.7 0H18V18H9.7z"/></svg>Download for Windows</a>
       <button class="btn quiet" id="watch" aria-haspopup="dialog" hidden>
         <svg width="15" height="16" viewBox="0 0 15 16" fill="currentColor" aria-hidden="true"><path d="M2 2a1.5 1.5 0 0 1 2.2-1.3l10 6a1.5 1.5 0 0 1 0 2.6l-10 6A1.5 1.5 0 0 1 2 14Z"/></svg>
         Watch demo
@@ -254,7 +254,7 @@
     <div class="how-frag">
       <div class="frag how-card" data-ui id="how-card" aria-label="What Murmur does at each step">
         <div class="how-view on" data-view="0">
-          <div class="pill" data-pill="listening" data-hint="hold"></div>
+          <div class="pill" data-pill="listening"></div>
           <div class="u-group">
             <div class="u-row"><div class="u-text"><p class="u-t">Microphone</p></div><span class="u-select">System default</span></div>
           </div>
@@ -301,7 +301,7 @@
     </details>
     <details>
       <summary>Which platforms does Murmur support?</summary>
-      <p>Murmur currently supports Windows. macOS and Linux versions are planned. Run <code>Murmur_x.y.z_x64-setup.exe</code> from the <a href="download.html">Releases page</a>. You do not need administrator rights. The installer is not signed, so Windows can show “Windows protected your PC”. Click More info, then Run anyway.</p>
+      <p>Murmur currently supports Windows. macOS and Linux versions are planned. Run <code>Murmur_x.y.z_x64-setup.exe</code> from the <a href="/download">Releases page</a>. You do not need administrator rights. The installer is not signed, so Windows can show “Windows protected your PC”. Click More info, then Run anyway.</p>
     </details>
     <details>
       <summary>What hardware does it need?</summary>
@@ -309,7 +309,7 @@
     </details>
     <details>
       <summary>Does anything leave my computer?</summary>
-      <p>No. Both models run on your computer, so your audio and text stay there. Only the first-run model download uses the internet. History and settings are files in <code>%APPDATA%\com.murmur.app</code>, and you can clear history in Settings.</p>
+      <p>No. Both models run on your computer, so your audio and text stay there. Murmur uses the internet to download models and check GitHub for updates when you open Settings. History and settings are files in <code>%APPDATA%\com.murmur.app</code>, and you can clear history in Settings.</p>
     </details>
     <details>
       <summary>Which languages does it support?</summary>
@@ -335,7 +335,7 @@
   <div class="wrap">
     <img src="img/icon-128.png" alt="" width="78" height="78">
     <h2 id="close-h">Give your keyboard a break.</h2>
-    <a class="btn" href="download.html"><svg width="17" height="17" viewBox="0 0 18 18" fill="currentColor" aria-hidden="true"><path d="M0 0h8.3v8.3H0zm9.7 0H18v8.3H9.7zM0 9.7h8.3V18H0zm9.7 0H18V18H9.7z"/></svg>Download for Windows</a>
+    <a class="btn" href="/download"><svg width="17" height="17" viewBox="0 0 18 18" fill="currentColor" aria-hidden="true"><path d="M0 0h8.3v8.3H0zm9.7 0H18v8.3H9.7zM0 9.7h8.3V18H0zm9.7 0H18V18H9.7z"/></svg>Download for Windows</a>
   </div>
 </section>
 </main>
@@ -343,7 +343,7 @@
 <footer class="foot">
   <div class="wrap">
     <nav class="foot-links" aria-label="Footer">
-      <a href="download.html">Releases</a>
+      <a href="/download">Releases</a>
       <a href="https://github.com/jesubohr/murmur">Source</a>
       <a href="https://github.com/jesubohr/murmur/blob/main/LICENSE">License</a>
       <a href="https://github.com/jesubohr/murmur#third-party-components">Third-party components</a>
@@ -352,11 +352,11 @@
 </footer>
 
 <template id="pill-tpl">
-  <div class="view listening"><span class="rec-dot"></span><div class="bars"></div><span class="time">0:00</span><span class="hint">hold</span></div>
+  <div class="view listening"><div class="bars"></div><span class="time">0:00</span></div>
   <div class="view busy"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><span class="busy-label">Transcribing</span></div>
   <div class="view done"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7"/></svg><span>Done</span></div>
   <div class="view error"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 4v5M8 11.5v.5"/></svg><span class="message">Error</span></div>
-  <div class="view cancelled"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 4.5l7 7M11.5 4.5l-7 7"/></svg><span>Cancelled</span></div>
+  <div class="view cancelled"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 4.5l7 7M11.5 4.5l-7 7"/></svg><span>Canceled</span></div>
 </template>
 </body>
 </html>

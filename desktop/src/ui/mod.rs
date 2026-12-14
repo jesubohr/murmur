@@ -20,4 +20,13 @@ pub mod textarea;
 
 /// Every installed font item: `AppSpec { fonts: rune_ui_style::fonts::install(ui::FONTS), .. }` registers them with Rune and lets
 /// a theme name them.
-pub const FONTS: &[rune_ui_style::Font] = &[font_dm_sans::FONT, font_inter::FONT];
+pub const FONTS: &[rune_ui_style::Font] = &[
+    font_dm_sans::FONT,
+    font_inter::FONT,
+    rune_ui_style::Font::embedded(
+        "geist-mono",
+        "Geist Mono",
+        "Geist Mono",
+        &[include_bytes!("font_geist_mono/GeistMono-Variable.ttf")],
+    ),
+];

@@ -30,7 +30,6 @@ pub enum Event {
     Pipeline {
         stage: String,
         message: Option<String>,
-        mode: Option<String>,
     },
     Level(f32),
     Speech(models::SpeechModel, u64, u64),
@@ -172,7 +171,6 @@ fn set_pipeline_state(state: &Arc<App>, stage: &str, message: Option<&str>, mode
     (state.emit)(Event::Pipeline {
         stage: stage.into(),
         message: message.map(str::to_owned),
-        mode: mode.map(str::to_owned),
     });
     let linger = match stage {
         "done" | "cancelled" => Duration::from_millis(600),

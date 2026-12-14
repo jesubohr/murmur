@@ -150,8 +150,11 @@ pub fn append_history(entry: &HistoryEntry) -> anyhow::Result<()> {
 }
 
 /// Newest first.
-pub fn read_history(limit: usize) -> Vec<HistoryEntry> {
-    let text = fs::read_to_string(history_path()).unwrap_or_default();
+pub fn read_history(limit: usize) -> std::io::Result<Vec<HistoryEntry>> {
+    Ok(parse_history(&fs::read_to_string(history_path())?, limit))
+}
+
+fn parse_history(text: &str, limit: usize) -> Vec<HistoryEntry> {
     text.lines()
         .rev()
         .filter_map(|line| serde_json::from_str(line).ok())
@@ -178,4 +181,36 @@ fn without_entry(text: &str, id: &str) -> String {
         serde_json::from_str::<serde_json::Value>(line).is_ok_and(|value| value["id"].as_str() == Some(id))
     };
     text.lines().filter(|line| !is_entry(line)).map(|line| format!("{line}\n")).collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{HistoryEntry, parse_history};
+
+    fn entry(id: usize) -> HistoryEntry {
+        HistoryEntry {
+            id: id.to_string(),
+            timestamp: "2026-12-13T10:00:00Z".into(),
+            raw: format!("raw {id}"),
+            cleaned: format!("cleaned {id}"),
+            stt_ms: 1200,
+            llm_ms: 800,
+            total_ms: 2000,
+            cleanup_used: true,
+        }
+    }
+
+    #[test]
+    fn parse_history_reads_newest_first_beyond_the_display_limit() {
+        let text: String = (0..250)
+            .map(|id| format!("{}\n", serde_json::to_string(&entry(id)).unwrap()))
+            .collect();
+        let shown = parse_history(&text, 200);
+        let all = parse_history(&text, usize::MAX);
+        assert_eq!(shown.len(), 200);
+        assert_eq!(shown[0].id, "249");
+        assert_eq!(all.len(), 250);
+        assert_eq!(all[0].id, "249");
+        assert_eq!(all[249].id, "0");
+    }
 }

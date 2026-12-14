@@ -36,7 +36,6 @@
     const p = { el, bars, time: $(".time", el), start: performance.now(), visible: true };
     el._pill = p;
     el.dataset.state = el.dataset.pill;
-    if (el.dataset.hint) $(".hint", el).textContent = el.dataset.hint;
     if (el.dataset.label) $(".busy-label", el).textContent = el.dataset.label;
     if (el.dataset.message) $(".message", el).textContent = el.dataset.message;
     pills.push(p);
@@ -48,9 +47,11 @@
     el.dataset.state = state;
     if (state === "listening") {
       p.start = performance.now();
-      $(".hint", el).textContent = opts.hint || "hold";
     }
-    if (opts.label) $(".busy-label", el).textContent = opts.label;
+    if (opts.label) {
+      el.dataset.label = opts.label;
+      $(".busy-label", el).textContent = opts.label;
+    }
   }
 
   $$("[data-pill]").forEach(initPill);
@@ -233,7 +234,7 @@
     }
     const tap = mode === "tap";
     press(!reduce());
-    setPill(shortcut, "listening", { hint: tap ? "hands-free" : "hold" });
+    setPill(shortcut, "listening");
     if (reduce()) {
       if (mode === "cancel") { press(false, true); setPill(shortcut, "cancelled"); }
       return;
@@ -325,7 +326,7 @@
     stage.classList.remove("polished");
     outEl.textContent = "";
     words.forEach((w) => { w.style.visibility = "hidden"; });
-    setPill(demoPill, "listening", { hint: "hold" });
+    setPill(demoPill, "listening");
     const step = Math.min(110, 1800 / words.length);
     for (const w of words) {
       await sleep(step);

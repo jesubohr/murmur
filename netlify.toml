@@ -1,2 +1,7 @@
 [build]
   publish = "web"
+
+[[redirects]]
+  from = "/download"
+  to = "/download.html"
+  status = 200

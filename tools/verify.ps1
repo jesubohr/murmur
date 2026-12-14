@@ -69,6 +69,14 @@ function Test-Desktop {
         throw "Shortcut capture failed"
     }
     Write-Host "PASS Rune navigation, shortcut capture, and vocabulary"
+    & $exe --preview --scene update --tree "$run/update.json" --snap "$run/update.png"
+    if ($LASTEXITCODE) { throw "Rune update preview failed" }
+    $update = (Get-Content "$run/update.json" -Raw -Encoding UTF8 | ConvertFrom-Json).elements
+    if (!($update | Where-Object { $_.key -eq 'download-update' -and $_.role -eq 'link' }) -or
+        !($update | Where-Object { $_.key -eq 'history-export' })) {
+        throw "Missing update link or CSV export button"
+    }
+    Write-Host "PASS update banner and History export control"
     Add-Type -ReferencedAssemblies System.Drawing -TypeDefinition @"
 using System;
 using System.Drawing;
@@ -143,8 +151,11 @@ public class TestKeys {
                 Send-TestKey $f24
                 Wait-EventLogEntry 'Pipeline listening toggle' 5
                 if ($mode -eq "cancel") {
-                    Send-TestKey 0x1B
+                    Send-TestKey 0x1B 20
                     Wait-EventLogEntry 'Pipeline cancelled' 5
+                    [TestKeys]::Capture($overlay, "$run/cancelling.png")
+                    Start-Sleep -Milliseconds 230
+                    [TestKeys]::Capture($overlay, "$run/cancelled.png")
                     Wait-EventLogEntry 'Pipeline idle' 5
                     if ((Test-Path "$run/history.jsonl") -or (Test-Path "$run/delivery.txt")) { throw "Cancel delivered text" }
                     Write-Host "PASS cancel"
@@ -165,6 +176,12 @@ public class TestKeys {
                 Send-TestKey $f24
                 Wait-EventLogEntry 'Pipeline transcribing'
                 [TestKeys]::Capture($overlay, "$run/processing.png")
+                Wait-EventLogEntry 'Pipeline polishing'
+                Start-Sleep -Milliseconds 240
+                [TestKeys]::Capture($overlay, "$run/polishing.png")
+                if ((Get-OverlayBounds "$run/polishing.png") -eq $bounds) {
+                    throw "Recording bar did not resize for polishing"
+                }
             }
             Wait-EventLogEntry '(?s)Pipeline listening hold.*Pipeline transcribing.*Pipeline polishing.*Pipeline done.*Pipeline idle'
             if ($mode -eq "hold" -and (Get-Content $log -Raw -Encoding UTF8).Substring($script:offset) -match 'listening toggle') {

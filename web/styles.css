@@ -5,6 +5,13 @@
   font-display: swap;
 }
 
+@font-face {
+  font-family: "Geist Mono";
+  src: url("fonts/geist-mono.woff2") format("woff2");
+  font-weight: 500;
+  font-display: swap;
+}
+
 :root {
   --field: #f5f6fc;
   --surface-2: #e8e9f6;
@@ -535,7 +542,8 @@ details[open] p { animation: rise 240ms var(--ease); }
   position: relative;
   display: block;
   flex: none;
-  width: 18.67em;
+  width: 13.33em;
+  transition: width 200ms ease-out;
   height: 3.33em;
   border-radius: 1.67em;
   background: rgba(14, 15, 19, 0.94);
@@ -546,6 +554,10 @@ details[open] p { animation: rise 240ms var(--ease); }
   color: #f2f3f7;
   text-align: left;
 }
+.pill[data-state="busy"] { width: 11.75em; }
+.pill[data-state="busy"][data-label="Polishing"],
+.pill[data-state="cancelled"] { width: 10em; }
+.pill[data-state="done"] { width: 8em; }
 .pill .view {
   position: absolute;
   inset: 0;
@@ -562,11 +574,9 @@ details[open] p { animation: rise 240ms var(--ease); }
 .pill[data-state="done"] .done,
 .pill[data-state="error"] .error,
 .pill[data-state="cancelled"] .cancelled { opacity: 1; }
-.pill .rec-dot { flex: none; width: 0.67em; height: 0.67em; border-radius: 50%; background: #ff4d5e; animation: pulse 1.4s ease-in-out infinite; }
 .pill .bars { display: flex; align-items: center; gap: 0.17em; height: 1.83em; }
-.pill .bars span { width: 0.25em; height: 1.83em; border-radius: 0.17em; background: #e9ebf3; transform: scaleY(0.12); }
-.pill .time { min-width: 2.17em; font-variant-numeric: tabular-nums; }
-.pill .hint { font-size: 0.83em; color: #a2a6b4; }
+.pill .bars span { width: 0.25em; height: 1.83em; border-radius: 0.17em; background: #c8afff; transform: scaleY(0.12); }
+.pill .time { width: 3.67em; text-align: center; font-family: "Geist Mono", monospace; }
 .pill .dots { display: flex; gap: 0.33em; }
 .pill .dots i { width: 0.42em; height: 0.42em; border-radius: 50%; background: #b9a9ff; animation: wave 1.2s ease-in-out infinite; }
 .pill .dots i:nth-child(2) { animation-delay: 0.15s; }
@@ -598,7 +608,6 @@ details[open] p { animation: rise 240ms var(--ease); }
   .stage-bar { gap: 6px; }
 }
 
-@keyframes pulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.45; transform: scale(0.8); } }
 @keyframes wave { 0%, 60%, 100% { opacity: 0.35; transform: translateY(0); } 30% { opacity: 1; transform: translateY(-3px); } }
 @keyframes pop { from { opacity: 0; transform: scale(.94); } to { opacity: 1; transform: scale(1); } }
 @keyframes spin { to { transform: rotate(360deg); } }
@@ -616,7 +625,8 @@ details[open] p { animation: rise 240ms var(--ease); }
 
 .dl { padding-block: clamp(24px, 4vw, 64px) var(--sec); }
 .dl h1 { margin-bottom: clamp(24px, 3vw, 40px); }
-.platforms { display: grid; gap: 12px; margin-block: clamp(40px, 5vw, 72px) 24px; }
+.dl-version { margin-top: 20px; font-size: 15px; color: var(--soft); }
+.platforms { display: grid; gap: 12px; margin-block: clamp(32px, 4vw, 56px) 24px; }
 .platforms li {
   display: flex;
   flex-wrap: wrap;
@@ -626,13 +636,12 @@ details[open] p { animation: rise 240ms var(--ease); }
   padding: 20px clamp(20px, 2.4vw, 32px);
   background: var(--field);
 }
+.platform-text { display: grid; gap: 2px; }
 .platform-name { font-size: clamp(24px, 2.6vw, 36px); font-weight: 540; letter-spacing: -0.02em; }
-.platforms .btn { min-width: 280px; }
+.platform-meta { font-size: 15px; color: var(--soft); }
+.platforms .btn { min-width: 280px; margin-left: auto; }
 .btn:disabled { background: var(--surface-2); color: var(--soft); cursor: not-allowed; }
 .btn:disabled:active { transform: none; }
-.btn[aria-disabled="true"] { cursor: progress; }
-.dl-status { min-height: 1.5em; margin-bottom: 12px; font-size: 18px; }
-.dl-status.error { color: #a1233b; }
 
 @media (max-width: 859px) {
   .platforms li .btn { width: 100%; min-width: 0; }

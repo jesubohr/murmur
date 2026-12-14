@@ -74,9 +74,13 @@ impl Transcripts {
         }
     }
     pub(super) fn refresh(&mut self) {
-        self.entries = settings::read_history(200);
+        let mut entries = settings::read_history(200).unwrap_or_default();
+        self.exclude_pending(&mut entries);
+        self.entries = entries;
+    }
+    fn exclude_pending(&self, entries: &mut Vec<HistoryEntry>) {
         if let Some((entry, _)) = &self.pending {
-            self.entries.retain(|item| item.id != entry.id);
+            entries.retain(|item| item.id != entry.id);
         }
     }
     pub(super) fn tick(&mut self, tx: &mut Tx) -> bool {
@@ -139,6 +143,73 @@ fn pick(s: &mut Desktop) {
         .pick_file()
     {
         s.transcripts.select(path);
+    }
+}
+
+fn csv_field(value: &str) -> std::borrow::Cow<'_, str> {
+    if value.contains([',', '"', '\n', '\r']) {
+        format!("\"{}\"", value.replace('"', "\"\"")).into()
+    } else {
+        value.into()
+    }
+}
+
+fn history_csv(entries: &[HistoryEntry]) -> String {
+    use std::fmt::Write;
+    let mut csv =
+        String::from("\u{feff}id,timestamp,raw,cleaned,sttMs,llmMs,totalMs,cleanupUsed\r\n");
+    for entry in entries {
+        write!(
+            csv,
+            "{},{},{},{},{},{},{},{}\r\n",
+            csv_field(&entry.id),
+            csv_field(&entry.timestamp),
+            csv_field(&entry.raw),
+            csv_field(&entry.cleaned),
+            entry.stt_ms,
+            entry.llm_ms,
+            entry.total_ms,
+            entry.cleanup_used,
+        )
+        .unwrap();
+    }
+    csv
+}
+
+pub(super) fn export_button(s: &Desktop, t: &Theme) -> El {
+    button("history-export", "Export CSV")
+        .disabled(s.transcripts.entries.is_empty())
+        .on_press(export)
+        .build(t)
+}
+
+fn export(s: &mut Desktop) {
+    let mut entries = match settings::read_history(usize::MAX) {
+        Ok(entries) => entries,
+        Err(error) => return s.notice(format!("Could not read history. {error}")),
+    };
+    s.transcripts.exclude_pending(&mut entries);
+    if entries.is_empty() {
+        s.notice("There is no history to export.");
+        return;
+    }
+    let (now, _) = settings::now_rfc3339();
+    let name = format!("murmur-history-{}.csv", now.get(..10).unwrap_or("export"));
+    let Some(path) = rfd::FileDialog::new()
+        .set_title("Export history")
+        .add_filter("CSV", &["csv"])
+        .set_file_name(name)
+        .save_file()
+    else {
+        return;
+    };
+    match std::fs::write(&path, history_csv(&entries)) {
+        Ok(()) => s.notice(format!(
+            "Exported {} transcripts to {}",
+            entries.len(),
+            path.display()
+        )),
+        Err(error) => s.notice(format!("Could not export the history. {error}")),
     }
 }
 
@@ -470,4 +541,69 @@ pub(super) fn history(s: &Desktop, t: &Theme) -> El {
         );
     }
     page
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{HistoryEntry, history_csv};
+
+    fn sample(id: &str, raw: &str, cleaned: &str) -> HistoryEntry {
+        HistoryEntry {
+            id: id.into(),
+            timestamp: "2026-12-13T10:00:00Z".into(),
+            raw: raw.into(),
+            cleaned: cleaned.into(),
+            stt_ms: 1200,
+            llm_ms: 800,
+            total_ms: 2000,
+            cleanup_used: true,
+        }
+    }
+
+    #[test]
+    fn csv_escapes_quotes_commas_line_breaks_and_keeps_unicode() {
+        let csv = history_csv(&[sample(
+            "a",
+            "Hola, señor. \"Bien\".\r\n日本語 🙂",
+            "line one\nline two, \"quoted\"",
+        )]);
+        let expected = concat!(
+            "\u{feff}id,timestamp,raw,cleaned,sttMs,llmMs,totalMs,cleanupUsed\r\n",
+            "a,2026-12-13T10:00:00Z,\"Hola, señor. \"\"Bien\"\".\r\n日本語 🙂\",",
+            "\"line one\nline two, \"\"quoted\"\"\",1200,800,2000,true\r\n",
+        );
+        assert_eq!(csv, expected);
+    }
+
+    #[test]
+    fn export_excludes_deletions_until_undo() {
+        let mut history = super::Transcripts::default();
+        history.entries.push(sample("1", "deleted", "deleted"));
+        history.delete("1");
+        let mut entries = vec![
+            sample("2", "keep", "keep"),
+            sample("1", "deleted", "deleted"),
+        ];
+        history.exclude_pending(&mut entries);
+        assert_eq!(entries.len(), 1);
+        assert_eq!(entries[0].id, "2");
+    }
+
+    #[test]
+    fn csv_contains_every_entry_without_a_limit() {
+        let entries: Vec<_> = (0..250)
+            .map(|id| {
+                sample(
+                    &id.to_string(),
+                    &format!("raw {id}"),
+                    &format!("cleaned {id}"),
+                )
+            })
+            .collect();
+        let csv = history_csv(&entries);
+        assert_eq!(csv.matches("\r\n").count(), 251);
+        assert!(
+            csv.ends_with("249,2026-12-13T10:00:00Z,raw 249,cleaned 249,1200,800,2000,true\r\n")
+        );
+    }
 }

@@ -24,6 +24,8 @@ https://github.com/user-attachments/assets/92e044a7-1013-4eb3-a006-fe1544a38dc2
 4. Click into any text box, such as an email, a chat, or a document.
 5. Hold `Ctrl+Shift+Space`, speak, and release the keys. Your text appears in the text box.
 
+When you open Settings, Murmur checks GitHub for updates at most once per hour. The check sends no recordings or transcripts. Select the update banner to open the [download page](https://murmur.jesubohr.dev/download).
+
 ## How to use it 🎛️
 
 | Action | Result |
@@ -31,6 +33,7 @@ https://github.com/user-attachments/assets/92e044a7-1013-4eb3-a006-fe1544a38dc2
 | Hold `Ctrl+Shift+Space` | Push to talk. Recording stops when you release the keys. |
 | Tap the hotkey (under 350 ms) | Hands-free. Recording continues until you tap again. |
 | `Esc` while recording | Cancel. Nothing is pasted. |
+| History > Export CSV | Save all transcripts, including original and cleaned text, timestamps, and processing times. |
 | Tray icon, left click | Open Settings. |
 | Tray icon, right click | Settings, AI cleanup on/off, Quit. |
 | Start `murmur.exe` again | Open Settings. |
@@ -135,12 +138,12 @@ powershell -File tools/package.ps1 # desktop/target/release/bundle/nsis/
 
 Quit Murmur from the tray before upgrading. The installer updates the existing per-user install and preserves settings, history, models, and logs. Uninstall also keeps these data.
 
-Install per user: `Murmur_1.1.0_x64-setup.exe /S`. The app goes to `%LOCALAPPDATA%\Murmur`.
+Install per user: `Murmur_1.2.0_x64-setup.exe /S`. The app goes to `%LOCALAPPDATA%\Murmur`.
 
 ## Release
 
 1. Set the same new version in `package.json` and `desktop/Cargo.toml`.
-2. Commit, then push a tag: `git tag v1.1.0 && git push origin v1.1.0`.
+2. Commit, then push a tag: `git tag v1.2.0 && git push origin v1.2.0`.
 3. `.github/workflows/release.yml` builds the installer and attaches it to a draft release. Write the notes and publish the draft on GitHub.
 
 The fetch script verifies the Python, Eloq, llama.cpp, transcribe.cpp, and DirectML archives and installs the Python dependencies into the app resources. End users do not need Python.
@@ -184,6 +187,7 @@ Run `pnpm run dev --preview` to open a settings preview without starting the tra
 
 | Component | License |
 | --- | --- |
+| [Geist Mono](https://github.com/vercel/geist-font) | SIL Open Font License 1.1 |
 | [Rune](https://github.com/anomalyco/rune) and [Rune UI](https://github.com/NishantEC/rune-ui) | MIT |
 | [Python](https://www.python.org/) and [NumPy](https://numpy.org/) | PSF and BSD |
 | [ONNX Runtime](https://github.com/microsoft/onnxruntime) through the [`ort`](https://github.com/pykeio/ort) crate | MIT (ONNX Runtime), MIT or Apache-2.0 (`ort`) |

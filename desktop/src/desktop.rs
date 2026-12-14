@@ -2,6 +2,7 @@ mod dictionary;
 mod overlay;
 mod preferences;
 mod transcripts;
+mod updates;
 
 use crate::{
     app::{self, Event},
@@ -50,6 +51,8 @@ struct Desktop {
     menu: Option<&'static str>,
     capturing: bool,
     notice: Option<(String, Instant)>,
+    update: Option<semver::Version>,
+    last_check: Option<Instant>,
     microphones: Vec<String>,
     dictionary: dictionary::Dictionary,
     transcripts: transcripts::Transcripts,
@@ -110,6 +113,8 @@ impl Desktop {
             menu: None,
             capturing: false,
             notice: None,
+            update: None,
+            last_check: None,
             microphones: vec!["System default".into()],
             dictionary: Default::default(),
             transcripts: Default::default(),
@@ -227,6 +232,11 @@ fn spec() -> AppSpec<Desktop> {
             ("general", |_| {}),
             ("transcribe", |s| s.page = Page::Transcribe),
             ("history", |s| s.page = Page::History),
+            #[cfg(debug_assertions)]
+            ("update", |s| {
+                s.page = Page::History;
+                s.update = Some(semver::Version::new(2, 0, 0));
+            }),
             ("cleanup", |s| s.page = Page::Cleanup),
             ("dictionary", |s| s.page = Page::Dictionary),
             ("engine", |s| s.page = Page::Engine),
@@ -266,6 +276,21 @@ pub fn run(eloq_dir: PathBuf) -> anyhow::Result<()> {
     let Some(core) = app::start(eloq_dir, move |event| match event {
         Event::Show => {
             handle.open();
+            let updates = handle.clone();
+            handle.update(move |s, _| {
+                if crate::settings::test_dir().is_some()
+                    || s.last_check
+                        .is_some_and(|at| at.elapsed() < Duration::from_secs(3600))
+                {
+                    return;
+                }
+                s.last_check = Some(Instant::now());
+                std::thread::spawn(move || {
+                    if let Ok(version) = updates::check() {
+                        updates.update(move |s, _| s.update = version);
+                    }
+                });
+            });
             let ui = handle.clone();
             std::thread::spawn(move || {
                 let mics = crate::audio::list_microphones();
@@ -276,11 +301,7 @@ pub fn run(eloq_dir: PathBuf) -> anyhow::Result<()> {
             });
         }
         Event::Quit => handle.quit(),
-        Event::Pipeline {
-            stage,
-            message,
-            mode,
-        } => overlay::pipeline(&hud, stage, message, mode),
+        Event::Pipeline { stage, message } => overlay::pipeline(&hud, stage, message),
         Event::Level(level) => hud.update(move |s, _| s.level(level)),
         other => handle.update(move |s, _| s.event(other)),
     })?
@@ -337,7 +358,7 @@ fn view(s: &Desktop, cx: &mut Cx<Desktop>) -> El {
         .width(190.)
         .header(brand)
         .group(None, items)
-        .footer(hint(t, format!("v{}", env!("CARGO_PKG_VERSION"))))
+        .footer(updates::footer(t, s.update.as_ref()))
         .build(t)
         .fill(t.c.page.bg);
     let mut layer = vec![];
@@ -350,6 +371,17 @@ fn view(s: &Desktop, cx: &mut Cx<Desktop>) -> El {
         Page::Engine => preferences::engine(s, t),
     };
     let title = PAGES.iter().find(|(page, _, _)| *page == s.page).unwrap().1;
+    let mut header = row()
+        .w_full()
+        .h(54.)
+        .center_y()
+        .px(22.)
+        .child(text(title).font(weight(t.ty.lg, 680.)).color(t.ink()));
+    if s.page == Page::History {
+        header = header
+            .child(rune::spacer())
+            .child(transcripts::export_button(s, t));
+    }
     let mut panel = col()
         .grow(1.)
         .min_w(0.)
@@ -357,13 +389,7 @@ fn view(s: &Desktop, cx: &mut Cx<Desktop>) -> El {
         .radius(13.)
         .fill(t.c.surface.bg)
         .border(1., t.c.line)
-        .child(
-            row()
-                .h(54.)
-                .center_y()
-                .px(22.)
-                .child(text(title).font(weight(t.ty.lg, 680.)).color(t.ink())),
-        )
+        .child(header)
         .child(el().w_full().h(1.).fill(t.c.line));
     if let Some((message, _)) = &s.notice {
         panel = panel.child(
