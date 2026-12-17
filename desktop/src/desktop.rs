@@ -1,4 +1,5 @@
 mod dictionary;
+mod onboarding;
 mod overlay;
 mod preferences;
 mod transcripts;
@@ -56,6 +57,7 @@ struct Desktop {
     microphones: Vec<String>,
     dictionary: dictionary::Dictionary,
     transcripts: transcripts::Transcripts,
+    onboarding: Option<onboarding::Onboarding>,
     speech: Option<(SpeechModel, f32)>,
     cleanup: Option<(CleanupModel, f32)>,
     logo: Pixels,
@@ -118,6 +120,7 @@ impl Desktop {
             microphones: vec!["System default".into()],
             dictionary: Default::default(),
             transcripts: Default::default(),
+            onboarding: None,
             speech: None,
             cleanup: None,
             logo,
@@ -230,6 +233,13 @@ fn spec() -> AppSpec<Desktop> {
         poll: Some(poll),
         scenes: &[
             ("general", |_| {}),
+            ("onboarding", |s| s.start_onboarding()),
+            #[cfg(debug_assertions)]
+            ("onboarding-downloads", |s| {
+                s.start_onboarding();
+                s.speech = Some((s.settings.speech_model, 0.35));
+                s.cleanup = Some((s.settings.cleanup_model, 0.62));
+            }),
             ("transcribe", |s| s.page = Page::Transcribe),
             ("history", |s| s.page = Page::History),
             #[cfg(debug_assertions)]
@@ -314,6 +324,9 @@ pub fn run(eloq_dir: PathBuf) -> anyhow::Result<()> {
             s.settings = core.settings();
             s.status = Some(core.status());
             s.core = Some(core);
+            if !s.settings.onboarding_completed {
+                s.start_onboarding();
+            }
             s
         })
         .try_run()
@@ -331,6 +344,9 @@ fn hint(t: &Theme, label: impl Into<String>) -> El {
 
 fn view(s: &Desktop, cx: &mut Cx<Desktop>) -> El {
     let t = &s.themes[cx.system_dark() as usize];
+    if s.onboarding.is_some() {
+        return onboarding::view(s, t);
+    }
     let brand = row()
         .center_y()
         .gap(9.)

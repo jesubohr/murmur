@@ -83,6 +83,7 @@ pub fn start(
     emit: impl Fn(Event) + Send + Sync + 'static,
 ) -> Result<Option<Arc<App>>> {
     let initial = Settings::load();
+    let onboarding_pending = !initial.onboarding_completed;
     if let Some(dir) = settings::test_dir() {
         anyhow::ensure!(
             dir.is_absolute() && Settings::exists(),
@@ -138,7 +139,8 @@ pub fn start(
     let engines = app.clone();
     std::thread::spawn(move || {
         let model = engines.settings().speech_model;
-        if (model.installed() || download(&engines, model))
+        // Onboarding chooses the model first; never download a default behind it.
+        if (model.installed() || (!onboarding_pending && download(&engines, model)))
             && engines.settings().speech_model == model
         {
             load_stt(&engines);
@@ -146,7 +148,9 @@ pub fn start(
     });
     let model = app.settings().cleanup_model;
     if !model.installed() && settings::test_dir().is_none() {
-        app.download_cleanup(model);
+        if !onboarding_pending {
+            app.download_cleanup(model);
+        }
     } else {
         let cleanup = app.clone();
         std::thread::spawn(move || load_llm(&cleanup));
@@ -156,6 +160,7 @@ pub fn start(
         (app.emit)(Event::Error(error.into()));
     }
     if first_run
+        || onboarding_pending
         || app.platform.startup_error().is_some()
         || !app.settings().speech_model.installed()
     {
@@ -632,6 +637,25 @@ impl App {
     }
     pub fn capture(&self, active: bool) -> Result<(), String> {
         self.platform.capture(active).map_err(|e| e.to_string())
+    }
+    /// Saves settings chosen in onboarding, where a selected model may still be
+    /// downloading. The normal [`App::save`] path rejects uninstalled models.
+    pub fn save_onboarding(self: &Arc<Self>, settings: Settings) -> Result<(), String> {
+        let old = self.settings();
+        settings.save().map_err(|e| e.to_string())?;
+        *self.settings.write().unwrap() = settings.clone();
+        (self.emit)(Event::Settings);
+        if settings.cleanup_model != old.cleanup_model && settings.cleanup_model.installed() {
+            let state = self.clone();
+            std::thread::spawn(move || load_llm(&state));
+        }
+        if settings.stt_device != old.stt_device
+            || (settings.speech_model != old.speech_model && settings.speech_model.installed())
+        {
+            let state = self.clone();
+            std::thread::spawn(move || load_stt(&state));
+        }
+        Ok(())
     }
     pub fn download_speech(self: &Arc<Self>, model: models::SpeechModel) {
         let state = self.clone();

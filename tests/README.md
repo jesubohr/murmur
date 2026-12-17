@@ -33,6 +33,11 @@ and a fresh profile under `desktop/target/verification/<run-id>`. It reads
 the installed models, decodes a WAV without opening the microphone, and
 writes delivery to a file. The check leaves the clipboard alone.
 
+The desktop check also runs `tests/onboarding.json` in the isolated onboarding
+preview scene. It checks model choice, optional dictionary setup, the shortcut
+step, and completion. These previews do not download models or save personal
+settings. Inspect the `onboarding-*.png` images in the artifact directory.
+
 The runner prints the artifact directory and removes the large model cache
 after each run. Inspect `logs/murmur.log`,
 `history.jsonl`, `listening.png`, `processing.png`, `settings-open.png`, and `settings-reopen.png` for desktop failures.

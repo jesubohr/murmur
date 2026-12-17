@@ -62,6 +62,15 @@ pub struct Settings {
     pub paste_mode: String,
     pub sounds: bool,
     pub launch_at_login: bool,
+    /// False while first-launch onboarding is pending. A settings file written
+    /// before onboarding existed has no such field and belongs to a set-up
+    /// profile, so it reads as true.
+    #[serde(default = "onboarding_done")]
+    pub onboarding_completed: bool,
+}
+
+fn onboarding_done() -> bool {
+    true
 }
 
 impl Default for Settings {
@@ -78,6 +87,7 @@ impl Default for Settings {
             paste_mode: "paste".into(),
             sounds: true,
             launch_at_login: false,
+            onboarding_completed: false,
         }
     }
 }
@@ -185,7 +195,20 @@ fn without_entry(text: &str, id: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::{HistoryEntry, parse_history};
+    use super::{HistoryEntry, Settings, parse_history};
+
+    #[test]
+    fn onboarding_is_pending_only_for_a_saved_pending_state() {
+        // A profile saved before onboarding existed is already set up.
+        let existing: Settings = serde_json::from_str(r#"{"hotkey":"Ctrl+Shift+Space"}"#).unwrap();
+        assert!(existing.onboarding_completed);
+        // A fresh profile starts pending and resumes until it finishes.
+        assert!(!Settings::default().onboarding_completed);
+        let pending: Settings = serde_json::from_str(r#"{"onboardingCompleted":false}"#).unwrap();
+        assert!(!pending.onboarding_completed);
+        let finished: Settings = serde_json::from_str(r#"{"onboardingCompleted":true}"#).unwrap();
+        assert!(finished.onboarding_completed);
+    }
 
     fn entry(id: usize) -> HistoryEntry {
         HistoryEntry {

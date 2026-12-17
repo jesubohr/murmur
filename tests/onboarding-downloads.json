@@ -1,0 +1,44 @@
+{
+  "events": [
+    {
+      "t": 0.1,
+      "type": "tap",
+      "key": "onboarding-next"
+    },
+    {
+      "t": 0.4,
+      "type": "tap",
+      "key": "onboarding-start-downloads"
+    },
+    {
+      "t": 0.5,
+      "type": "tap",
+      "key": "onboarding-download-toggle"
+    },
+    {
+      "t": 0.65,
+      "type": "key",
+      "name": "Escape"
+    },
+    {
+      "t": 0.7,
+      "type": "tap",
+      "key": "onboarding-next"
+    },
+    {
+      "t": 0.78,
+      "type": "tap",
+      "key": "onboarding-download-toggle"
+    },
+    {
+      "t": 0.95,
+      "type": "key",
+      "name": "Escape"
+    },
+    {
+      "t": 1.2,
+      "type": "tap",
+      "key": "onboarding-finish"
+    }
+  ]
+}

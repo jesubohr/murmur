@@ -128,7 +128,7 @@ fn status(s: &Desktop, t: &Theme, cleanup: bool) -> El {
     line(t, title, detail, right)
 }
 
-fn select<'a>(
+pub(super) fn select<'a>(
     s: &Desktop,
     key: &'static str,
     name: &str,
@@ -263,7 +263,7 @@ pub(super) fn general(s: &Desktop, t: &Theme, layer: &mut Vec<El>) -> El {
         ))
 }
 
-fn cleanup_info(model: CleanupModel) -> (&'static str, &'static str) {
+pub(super) fn cleanup_info(model: CleanupModel) -> (&'static str, &'static str) {
     match model {
         CleanupModel::Eloq => ("Eloq", "Included with Murmur"),
         CleanupModel::Qwen => ("Qwen3 4B Instruct", "2.5 GB"),
@@ -272,10 +272,17 @@ fn cleanup_info(model: CleanupModel) -> (&'static str, &'static str) {
 }
 
 impl Desktop {
-    fn get_speech(&mut self, model: SpeechModel) {
+    pub(super) fn get_speech(&mut self, model: SpeechModel) {
         if let Some(core) = &self.core {
             self.speech = Some((model, 0.));
             core.download_speech(model);
+        }
+    }
+
+    pub(super) fn get_cleanup(&mut self, model: CleanupModel) {
+        if let Some(core) = &self.core {
+            self.cleanup = Some((model, 0.));
+            core.download_cleanup(model);
         }
     }
 }
@@ -331,9 +338,8 @@ pub(super) fn cleanup(s: &Desktop, t: &Theme) -> El {
                 if installed {
                     s.settings.cleanup_model = model;
                     s.save();
-                } else if let Some(core) = &s.core {
-                    s.cleanup = Some((model, 0.));
-                    core.download_cleanup(model);
+                } else {
+                    s.get_cleanup(model);
                 }
             },
         );

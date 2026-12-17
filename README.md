@@ -19,8 +19,8 @@ https://github.com/user-attachments/assets/92e044a7-1013-4eb3-a006-fe1544a38dc2
 ## Getting started 🚀
 
 1. Download `Murmur_x.y.z_x64-setup.exe` from the [Releases page](https://github.com/jesubohr/murmur/releases/latest) and run it. The installer is not signed, so Windows can show "Windows protected your PC". Click **More info**, then **Run anyway**. You do not need administrator rights.
-2. Start Murmur. It opens in the system tray (the small icons near the clock).
-3. Murmur downloads about 3 GB for speech recognition and cleanup on first use. The installer includes Eloq for offline cleanup.
+2. Start Murmur. On the first launch, onboarding introduces voice typing, cleanup, file transcription, and your dictionary.
+3. Choose the recommended speech and cleanup models or select alternatives from the catalog. Murmur starts downloading your choices in the background while you finish setup. You can also import a dictionary from a TXT, CSV, or JSON file. The installer includes Eloq for offline cleanup.
 4. Click into any text box, such as an email, a chat, or a document.
 5. Hold `Ctrl+Shift+Space`, speak, and release the keys. Your text appears in the text box.
 

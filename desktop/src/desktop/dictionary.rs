@@ -1,3 +1,5 @@
+mod vocabulary;
+
 use super::{Desktop, hint, section};
 use crate::{
     settings::Replacement,
@@ -5,6 +7,7 @@ use crate::{
 };
 use rune::{El, TextEdit, col, row, text};
 use rune_ui_style::Theme;
+use std::collections::HashSet;
 
 #[derive(Default)]
 pub(super) struct Dictionary {
@@ -14,6 +17,12 @@ pub(super) struct Dictionary {
     to: TextEdit,
     editing: Option<usize>,
     importing: bool,
+}
+
+#[derive(Debug, Default, PartialEq, Eq)]
+struct Imported {
+    added: usize,
+    duplicates: usize,
 }
 
 fn add_term(s: &mut Desktop, term: String) {
@@ -28,6 +37,65 @@ fn add_term(s: &mut Desktop, term: String) {
     }
     s.settings.vocabulary.push(term.into());
     s.save();
+}
+
+fn merge_terms(existing: &mut Vec<String>, terms: impl IntoIterator<Item = String>) -> Imported {
+    let mut known: HashSet<String> = existing.iter().map(|term| term.to_lowercase()).collect();
+    let mut imported = Imported::default();
+    for term in terms {
+        let term = term.trim();
+        if term.is_empty() {
+            continue;
+        }
+        if !known.insert(term.to_lowercase()) {
+            imported.duplicates += 1;
+            continue;
+        }
+        existing.push(term.to_owned());
+        imported.added += 1;
+    }
+    imported
+}
+
+fn import_notice(imported: Imported) -> String {
+    if imported.added == 0 {
+        return if imported.duplicates == 0 {
+            "The file has no vocabulary terms.".into()
+        } else {
+            format!("No new terms. Skipped {} duplicates.", imported.duplicates)
+        };
+    }
+    let noun = if imported.added == 1 { "term" } else { "terms" };
+    let mut message = format!("Added {} vocabulary {noun}", imported.added);
+    if imported.duplicates > 0 {
+        message.push_str(&format!(" and skipped {} duplicates", imported.duplicates));
+    }
+    message.push('.');
+    message
+}
+
+pub(super) fn import_file(s: &mut Desktop) {
+    let Some(path) = rfd::FileDialog::new()
+        .set_title("Import vocabulary")
+        .add_filter("Vocabulary", &["txt", "csv", "json"])
+        .pick_file()
+    else {
+        return;
+    };
+    let text = match std::fs::read_to_string(&path) {
+        Ok(text) => text,
+        Err(error) => return s.notice(format!("Could not read this file: {error}")),
+    };
+    let terms = match vocabulary::parse(&path, &text) {
+        Ok(terms) => terms,
+        Err(error) => return s.notice(format!("Could not import the vocabulary file. {error}")),
+    };
+    let imported = merge_terms(&mut s.settings.vocabulary, terms);
+    let added = imported.added;
+    s.notice(import_notice(imported));
+    if added > 0 {
+        s.save();
+    }
 }
 
 fn submit_term(s: &mut Desktop) {
@@ -72,23 +140,35 @@ pub(super) fn view(s: &Desktop, t: &Theme) -> El {
                 .child(section(t, "Vocabulary"))
                 .child(rune::spacer())
                 .child(
-                    Button::new(
-                        "find-terms",
-                        if s.dictionary.importing {
-                            "Close import"
-                        } else {
-                            "Find terms in text"
-                        },
-                    )
-                    .variant(ButtonVariant::Secondary)
-                    .size(rune_ui_style::Size::Sm)
-                    .on_press(|s: &mut Desktop| {
-                        s.dictionary.importing = !s.dictionary.importing;
-                        if !s.dictionary.importing {
-                            s.dictionary.source = TextEdit::new("");
-                        }
-                    })
-                    .build(t),
+                    row()
+                        .gap(8.)
+                        .center_y()
+                        .child(
+                            Button::new("import-vocabulary-file", "Import file")
+                                .variant(ButtonVariant::Secondary)
+                                .size(rune_ui_style::Size::Sm)
+                                .on_press(import_file)
+                                .build(t),
+                        )
+                        .child(
+                            Button::new(
+                                "find-terms",
+                                if s.dictionary.importing {
+                                    "Close import"
+                                } else {
+                                    "Find terms in text"
+                                },
+                            )
+                            .variant(ButtonVariant::Secondary)
+                            .size(rune_ui_style::Size::Sm)
+                            .on_press(|s: &mut Desktop| {
+                                s.dictionary.importing = !s.dictionary.importing;
+                                if !s.dictionary.importing {
+                                    s.dictionary.source = TextEdit::new("");
+                                }
+                            })
+                            .build(t),
+                        ),
                 ),
         )
         .child(hint(
@@ -367,7 +447,70 @@ fn find_terms(text: &str, known: &[String]) -> Vec<String> {
 
 #[cfg(test)]
 mod tests {
-    use super::find_terms;
+    use super::{Imported, find_terms, import_notice, merge_terms};
+
+    #[test]
+    fn merge_keeps_existing_terms_and_dedupes_case_insensitively() {
+        let mut vocabulary = vec!["Murmur".to_owned()];
+        let imported = merge_terms(
+            &mut vocabulary,
+            ["murmur".to_owned(), "señor García".to_owned()],
+        );
+        assert_eq!(vocabulary, ["Murmur", "señor García"]);
+        assert_eq!(
+            imported,
+            Imported {
+                added: 1,
+                duplicates: 1
+            }
+        );
+    }
+
+    #[test]
+    fn merge_counts_duplicates_within_the_file() {
+        let mut vocabulary = Vec::new();
+        let imported = merge_terms(
+            &mut vocabulary,
+            ["K8s".to_owned(), "k8s".to_owned(), "K8S".to_owned()],
+        );
+        assert_eq!(vocabulary, ["K8s"]);
+        assert_eq!(
+            imported,
+            Imported {
+                added: 1,
+                duplicates: 2
+            }
+        );
+    }
+
+    #[test]
+    fn import_notice_reports_counts_and_empty_files() {
+        assert_eq!(
+            import_notice(Imported {
+                added: 1,
+                duplicates: 0
+            }),
+            "Added 1 vocabulary term."
+        );
+        assert_eq!(
+            import_notice(Imported {
+                added: 2,
+                duplicates: 3
+            }),
+            "Added 2 vocabulary terms and skipped 3 duplicates."
+        );
+        assert_eq!(
+            import_notice(Imported {
+                added: 0,
+                duplicates: 2
+            }),
+            "No new terms. Skipped 2 duplicates."
+        );
+        assert_eq!(
+            import_notice(Imported::default()),
+            "The file has no vocabulary terms."
+        );
+    }
 
     #[test]
     fn finds_names_acronyms_mixed_case_and_digit_terms() {

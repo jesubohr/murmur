@@ -38,12 +38,13 @@ pub struct Button<S: 'static> {
     full: bool,
     recipe: Option<Box<dyn Fn(Parts) -> Parts>>,
     press: Option<Press<S>>,
+    instant: bool,
 }
 
 impl<S: 'static> Button<S> {
     /// A Default (ink) button. `label` is its words, or its name when it shows only an icon.
     pub fn new(key: impl Into<String>, label: impl Into<String>) -> Button<S> {
-        Button { key: key.into(), label: label.into(), variant: ButtonVariant::Default, size: Size::Md, icon: None, trailing: None, icon_only: false, loading: false, disabled: false, selected: None, name: None, toggle: None, pinned: None, full: false, recipe: None, press: None }
+        Button { key: key.into(), label: label.into(), variant: ButtonVariant::Default, size: Size::Md, icon: None, trailing: None, icon_only: false, loading: false, disabled: false, selected: None, name: None, toggle: None, pinned: None, full: false, recipe: None, press: None, instant: false }
     }
 
     pub fn variant(mut self, v: ButtonVariant) -> Self {
@@ -128,6 +129,13 @@ impl<S: 'static> Button<S> {
         self
     }
 
+    /// Land the press's changes at once instead of animating them, for a control
+    /// that swaps whole sections of the view.
+    pub fn instant(mut self) -> Self {
+        self.instant = true;
+        self
+    }
+
     pub fn build(self, t: &Theme) -> El {
         let h = self.size.height(t);
         let mut parts = recipes::button(t, self.variant);
@@ -170,7 +178,14 @@ impl<S: 'static> Button<S> {
         }
         let press = self.press.filter(|_| live);
         if let Some(f) = press.clone() {
-            face = face.on_press(move |s: &mut S| f(s));
+            face = if self.instant {
+                face.on_press_tx(move |s: &mut S, tx: &mut rune::Tx| {
+                    tx.instant();
+                    f(s);
+                })
+            } else {
+                face.on_press(move |s: &mut S| f(s))
+            };
         }
         let x = if self.icon_only { t.control.slop(h) } else { 0.0 };
         let hit = hit_area(&self.key, face, x, t.control.slop(h), press);

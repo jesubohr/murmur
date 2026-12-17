@@ -1,4 +1,4 @@
-ï»¿param([ValidateSet("cpu","gpu")][string]$Device = "cpu", [switch]$Models, [switch]$Benchmark, [string]$SpeechModel = "cohere-transcribe-2.0-nano", [ValidateSet("eloq","qwen","gemma")][string]$CleanupModel = "qwen")
+param([ValidateSet("cpu","gpu")][string]$Device = "cpu", [switch]$Models, [switch]$Benchmark, [string]$SpeechModel = "cohere-transcribe-2.0-nano", [ValidateSet("eloq","qwen","gemma")][string]$CleanupModel = "qwen")
 $ErrorActionPreference = "Stop"
 $created = $false
 $lock = [Threading.Mutex]::new($false, "Local\MurmurVerification", [ref]$created)
@@ -56,6 +56,41 @@ function Get-OverlayBounds([string]$Path) {
 }
 
 function Test-Desktop {
+    foreach ($stage in @(
+        @{ At=0.25; Key="onboarding-start-downloads"; Name="models" },
+        @{ At=0.55; Key="onboarding-next"; Name="dictionary" },
+        @{ At=0.85; Key="onboarding-finish"; Name="ready" },
+        @{ At=1.3; Key="nav-General"; Name="finished" }
+    )) {
+        $prefix = "$run/onboarding-$($stage.Name)"
+        & $exe --preview --scene onboarding --script tests/onboarding.json --at $stage.At --tree "$prefix.json" --snap "$prefix.png"
+        if ($LASTEXITCODE) { throw "Onboarding preview failed at $($stage.Name)" }
+        $elements = (Get-Content "$prefix.json" -Raw -Encoding UTF8 | ConvertFrom-Json).elements
+        if (!($elements | Where-Object { $_.key -eq $stage.Key })) {
+            throw "Onboarding did not reach $($stage.Name)"
+        }
+    }
+    foreach ($at in @(0.61, 0.90)) {
+        $prefix = "$run/onboarding-progress-$at"
+        & $exe --preview --scene onboarding-downloads --script tests/onboarding-downloads.json --at $at --tree "$prefix.json" --snap "$prefix.png"
+        if ($LASTEXITCODE) { throw "Onboarding download preview failed" }
+        $elements = (Get-Content "$prefix.json" -Raw -Encoding UTF8 | ConvertFrom-Json).elements
+        foreach ($key in @("onboarding-speech-download", "onboarding-cleanup-download")) {
+            if (!($elements | Where-Object { $_.key -eq $key -and $_.role -eq "progressbar" })) {
+                throw "Missing download progress at $at"
+            }
+        }
+    }
+    & $exe --preview --scene onboarding-downloads --script tests/onboarding-downloads.json --at 0.69 --tree "$run/onboarding-dismissed.json" --snap "$run/onboarding-dismissed.png"
+    if ($LASTEXITCODE) { throw "Download dismissal preview failed" }
+    $dismissed = (Get-Content "$run/onboarding-dismissed.json" -Raw -Encoding UTF8 | ConvertFrom-Json).elements
+    if (!($dismissed | Where-Object { $_.key -eq "onboarding-download-toggle" -and !$_.expanded -and $_.focused })) {
+        throw "Escape did not close downloads and restore focus"
+    }
+    if ($dismissed | Where-Object { $_.key -eq "onboarding-download-panel" -and !$_.inert }) {
+        throw "Download panel is still active after Escape"
+    }
+    Write-Host "PASS onboarding model choice, dictionary, and completion"
     & $exe --preview --script tests/settings.json --at 1.6 --tree "$run/dictionary.json" --snap "$run/dictionary.png"
     if ($LASTEXITCODE) { throw "Rune dictionary preview failed" }
     $dictionary = (Get-Content "$run/dictionary.json" -Raw -Encoding UTF8 | ConvertFrom-Json).elements
@@ -247,7 +282,7 @@ try {
         if ($results[1].device -notlike "DirectML*") { throw "GPU benchmark requires a discrete GPU" }
     } elseif ($Models) {
         $files = (Get-ChildItem tests/audio/*.wav).FullName
-        $spanish = "Eh, Â¿cuÃ¡l es la capital de EspaÃ±a?"
+        $spanish = "Eh, ¿cuál es la capital de España?"
         & $exe --test --stt $Device @files $spanish --out "$run/report.json" > $null
         if ($LASTEXITCODE) { throw "Model run failed" }
         node tools/check-models.mjs "$run/report.json" $Device
