@@ -139,22 +139,12 @@ pub fn start(
     let engines = app.clone();
     std::thread::spawn(move || {
         let model = engines.settings().speech_model;
-        // Onboarding chooses the model first; never download a default behind it.
-        if (model.installed() || (!onboarding_pending && download(&engines, model)))
-            && engines.settings().speech_model == model
-        {
+        if engines.settings().speech_model == model {
             load_stt(&engines);
         }
     });
-    let model = app.settings().cleanup_model;
-    if !model.installed() && settings::test_dir().is_none() {
-        if !onboarding_pending {
-            app.download_cleanup(model);
-        }
-    } else {
-        let cleanup = app.clone();
-        std::thread::spawn(move || load_llm(&cleanup));
-    }
+    let cleanup = app.clone();
+    std::thread::spawn(move || load_llm(&cleanup));
     (app.emit)(Event::Status);
     if let Some(error) = app.platform.startup_error() {
         (app.emit)(Event::Error(error.into()));
@@ -586,6 +576,8 @@ fn transcribe_file_blocking(
     Ok(add_history(state, &output))
 }
 
+static CLEANUP_DOWNLOAD: Mutex<()> = Mutex::new(());
+
 impl App {
     pub fn settings(&self) -> Settings {
         self.settings.read().unwrap().clone()
@@ -657,6 +649,52 @@ impl App {
         }
         Ok(())
     }
+    pub fn delete_model(self: &Arc<Self>, model: models::DownloadedModel) -> Result<(), String> {
+        if settings::test_dir().is_some() {
+            return Err("Model deletion is disabled in the test profile".into());
+        }
+        if matches!(model, models::DownloadedModel::Cleanup(models::CleanupModel::Eloq)) {
+            return Err("Eloq is included with Murmur and cannot be deleted.".into());
+        }
+        let result = match model {
+            models::DownloadedModel::Speech(model_id) => {
+                if self.downloading.swap(true, Ordering::SeqCst) {
+                    return Err("Wait for the speech download to finish.".into());
+                }
+                let result = (|| {
+                    let mut active = self.stt.try_lock().map_err(|_| "The speech model is in use. Try again when it is idle.".to_string())?;
+                    if self.settings().speech_model == model_id { active.take(); }
+                    let result = model.delete().map_err(|e| e.to_string());
+                    if self.settings().speech_model == model_id {
+                        set_status(self, |s| { s.stt = component("missing", "Download the selected speech model in Engine"); s.stt_device_active.clear(); });
+                    }
+                    result
+                })();
+                self.downloading.store(false, Ordering::SeqCst);
+                result
+            }
+            models::DownloadedModel::Cleanup(model_id) => {
+                let _download = CLEANUP_DOWNLOAD.try_lock().map_err(|_| "Wait for the cleanup download to finish.".to_string())?;
+                let mut active = self.llm.try_lock().map_err(|_| "The cleanup model is in use. Try again when it is idle.".to_string())?;
+                if self.settings().cleanup_model == model_id { active.take(); }
+                let result = model.delete().map_err(|e| e.to_string());
+                if self.settings().cleanup_model == model_id {
+                    set_status(self, |s| { s.llm = component("missing", "Download the selected model in AI Cleanup"); s.llm_device.clear(); });
+                }
+                result
+            }
+        };
+        if result.is_err() {
+            let state = self.clone();
+            std::thread::spawn(move || match model {
+                models::DownloadedModel::Speech(_) => load_stt(&state),
+                models::DownloadedModel::Cleanup(_) => load_llm(&state),
+            });
+        }
+        (self.emit)(Event::Settings);
+        result
+    }
+
     pub fn download_speech(self: &Arc<Self>, model: models::SpeechModel) {
         let state = self.clone();
         std::thread::spawn(move || {
@@ -666,11 +704,10 @@ impl App {
         });
     }
     pub fn download_cleanup(self: &Arc<Self>, model: models::CleanupModel) {
-        static DOWNLOAD: Mutex<()> = Mutex::new(());
         let state = self.clone();
         std::thread::spawn(move || {
             let result = (|| -> Result<()> {
-                let _guard = DOWNLOAD
+                let _guard = CLEANUP_DOWNLOAD
                     .try_lock()
                     .map_err(|_| anyhow!("A cleanup download is in progress"))?;
                 if !model.installed() {

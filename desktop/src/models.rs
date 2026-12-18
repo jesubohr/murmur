@@ -295,3 +295,98 @@ fn incomplete_speech_download_is_not_installed() {
     assert!(file.installed());
     std::fs::remove_file(path).unwrap();
 }
+
+#[derive(Clone, Copy)]
+pub enum DownloadedModel {
+    Speech(SpeechModel),
+    Cleanup(CleanupModel),
+}
+
+impl DownloadedModel {
+    fn files(self) -> Vec<ModelFile> {
+        match self {
+            Self::Speech(SpeechModel::Parakeet) => all_files(),
+            Self::Speech(model) => model.file().into_iter().collect(),
+            Self::Cleanup(model) => model.file().into_iter().collect(),
+        }
+    }
+
+    fn deletion_paths(self, root: &std::path::Path) -> Vec<PathBuf> {
+        let mut paths = Vec::new();
+        for file in self.files() {
+            let current = root.join(file.path.strip_prefix(settings::models_dir()).unwrap());
+            let mut locations = vec![current];
+            if let Self::Speech(model) = self {
+                if model.uses_native() {
+                    locations.push(root.join(model.id()).join(file.path.file_name().unwrap()));
+                }
+            }
+            for path in locations {
+                paths.push(path.with_extension("part"));
+                paths.push(path.with_file_name(format!("{}.part", path.file_name().unwrap().to_string_lossy())));
+                paths.push(path);
+            }
+        }
+        paths
+    }
+
+    pub fn has_files(self) -> bool {
+        self.deletion_paths(&settings::models_dir()).iter().any(|path| path.is_file())
+    }
+
+    pub fn delete(self) -> Result<()> {
+        let paths = self.deletion_paths(&settings::models_dir());
+        if paths.is_empty() { bail!("This model is included with Murmur and cannot be deleted"); }
+        remove_paths(paths)
+    }
+}
+
+fn remove_paths(paths: Vec<PathBuf>) -> Result<()> {
+    for path in paths {
+        match fs::remove_file(&path) {
+            Ok(()) => (),
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => (),
+            Err(error) => return Err(error.into()),
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn deleting_model_removes_only_its_files_and_allows_repeated_deletion() {
+    let dir = std::env::temp_dir().join(format!("murmur-delete-test-{}", std::process::id()));
+    fs::create_dir_all(&dir).unwrap();
+    let target = dir.join("model.gguf");
+    let other = dir.join("other.gguf");
+    fs::write(&target, b"model").unwrap();
+    fs::write(&other, b"keep").unwrap();
+    for _ in 0..2 {
+        remove_paths(vec![target.clone()]).unwrap();
+        assert!(!target.exists());
+        assert_eq!(fs::read(&other).unwrap(), b"keep");
+    }
+    fs::remove_dir_all(dir).unwrap();
+    assert!(DownloadedModel::Cleanup(CleanupModel::Eloq).files().is_empty());
+    assert_eq!(DownloadedModel::Speech(SpeechModel::Parakeet).files().len(), 4);
+}
+
+#[test]
+fn deletion_removes_current_and_legacy_partial_downloads() {
+    let root = std::env::temp_dir().join(format!("murmur-partial-delete-{}", std::process::id()));
+    for model in [DownloadedModel::Speech(SpeechModel::Cohere2), DownloadedModel::Cleanup(CleanupModel::Gemma)] {
+        let paths = model.deletion_paths(&root);
+        for path in &paths {
+            fs::create_dir_all(path.parent().unwrap()).unwrap();
+            fs::write(path, b"partial download").unwrap();
+        }
+        let other = root.join("keep.gguf");
+        fs::write(&other, b"keep").unwrap();
+        remove_paths(paths.clone()).unwrap();
+        assert!(paths.iter().all(|path| !path.exists()));
+        assert_eq!(fs::read(&other).unwrap(), b"keep");
+        remove_paths(paths).unwrap();
+    }
+    assert!(DownloadedModel::Speech(SpeechModel::Cohere2).deletion_paths(&root)
+        .contains(&root.join("cohere-transcribe-2.0/cohere-transcribe-2.0-Q8_0.gguf.part")));
+    fs::remove_dir_all(root).unwrap();
+}

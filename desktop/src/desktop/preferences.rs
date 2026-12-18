@@ -1,6 +1,6 @@
 use super::{Desktop, Page, hint, section};
 use crate::{
-    models::{CleanupModel, SpeechModel},
+    models::{CleanupModel, SpeechModel, DownloadedModel},
     settings,
     ui::{
         base::glyph, button::Button, icons, kbd::Kbd, progress::Progress,
@@ -343,6 +343,7 @@ pub(super) fn cleanup(s: &Desktop, t: &Theme) -> El {
                 }
             },
         );
+        let button = with_delete(s, t, button, DownloadedModel::Cleanup(model), DownloadedModel::Cleanup(model).has_files());
         line(t, name, size, button)
     });
     col()
@@ -410,6 +411,7 @@ pub(super) fn engine(s: &Desktop, t: &Theme) -> El {
                 }
             },
         );
+        let button = with_delete(s, t, button, DownloadedModel::Speech(model), DownloadedModel::Speech(model).has_files());
         line(t, name, &format!("{description}, {size}"), button)
     });
     col()
@@ -463,4 +465,47 @@ mod tests {
             );
         }
     }
+}
+
+fn delete_key(model: DownloadedModel) -> String {
+    match model {
+        DownloadedModel::Speech(m) => format!("delete-{}", m.id()),
+        DownloadedModel::Cleanup(m) => format!("delete-cleanup-{m:?}"),
+    }
+}
+
+fn with_delete(s: &Desktop, t: &Theme, control: El, model: DownloadedModel, installed: bool) -> El {
+    if !installed { return control; }
+    row().center_y().gap(10.).child(control).child(
+        Button::new(delete_key(model), "Delete")
+            .variant(ButtonVariant::Secondary).size(Size::Sm)
+            .disabled(s.speech.is_some() || s.cleanup.is_some())
+            .on_press(move |s: &mut Desktop| s.deleting_model = Some(model)).build(t))
+}
+
+pub(super) fn delete_confirmation(s: &Desktop, t: &Theme, layer: &mut Vec<El>) {
+    let Some(model) = s.deleting_model else { return; };
+    let (name, detail) = match model {
+        DownloadedModel::Speech(m) => (m.metadata().0, "You can download it again. If this is your selected model, dictation will be unavailable until you download or select a speech model."),
+        DownloadedModel::Cleanup(m) => (cleanup_info(m).0, "You can download it again. If this is your selected model, cleanup will be unavailable until you download or select a cleanup model."),
+    };
+    let close = |s: &mut Desktop| s.deleting_model = None;
+    let panel = col().key("delete-model-dialog").role("dialog").label(format!("Delete {name}?"))
+        .w(440.).padding(24.).gap(16.).radius(12.).fill(t.c.surface.bg).border(1., t.c.line)
+        .child(section(t, &format!("Delete {name}?")))
+        .child(hint(t, detail))
+        .child(row().gap(10.)
+            .child(action(t, "delete-model-cancel", "Cancel", close))
+            .child(Button::new("delete-model-confirm", "Delete").variant(ButtonVariant::Destructive)
+                .on_press(move |s: &mut Desktop| {
+                    if let Some(core) = &s.core {
+                        match core.delete_model(model) {
+                            Ok(()) => s.deleting_model = None,
+                            Err(error) => { s.deleting_model = None; s.notice(format!("Could not delete model. {error}")); }
+                        }
+                    } else { s.deleting_model = None; }
+                }).build(t)))
+        .focus_return(delete_key(model)).modal(true, close);
+    layer.push(rune_kit::scrim("delete-model-scrim", close).fill(t.scrim()));
+    layer.push(col().absolute(0., 0.).w_full().h_full().center().child(panel));
 }

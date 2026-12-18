@@ -1,0 +1,5 @@
+{
+  "events": [
+    { "t": 0.4, "type": "tap", "key": "delete-model-cancel" }
+  ]
+}

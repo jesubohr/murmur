@@ -50,6 +50,7 @@ struct Desktop {
     status: Option<app::Status>,
     page: Page,
     menu: Option<&'static str>,
+    deleting_model: Option<crate::models::DownloadedModel>,
     capturing: bool,
     notice: Option<(String, Instant)>,
     update: Option<semver::Version>,
@@ -113,6 +114,7 @@ impl Desktop {
             status: None,
             page: Page::General,
             menu: None,
+            deleting_model: None,
             capturing: false,
             notice: None,
             update: None,
@@ -239,6 +241,16 @@ fn spec() -> AppSpec<Desktop> {
                 s.start_onboarding();
                 s.speech = Some((s.settings.speech_model, 0.35));
                 s.cleanup = Some((s.settings.cleanup_model, 0.62));
+            }),
+            #[cfg(debug_assertions)]
+            ("delete-speech", |s| {
+                s.page = Page::Engine;
+                s.deleting_model = Some(crate::models::DownloadedModel::Speech(s.settings.speech_model));
+            }),
+            #[cfg(debug_assertions)]
+            ("delete-cleanup", |s| {
+                s.page = Page::Cleanup;
+                s.deleting_model = Some(crate::models::DownloadedModel::Cleanup(s.settings.cleanup_model));
             }),
             ("transcribe", |s| s.page = Page::Transcribe),
             ("history", |s| s.page = Page::History),
@@ -445,5 +457,6 @@ fn view(s: &Desktop, cx: &mut Cx<Desktop>) -> El {
                 s.transcripts.select(path.clone());
             }
         });
+    preferences::delete_confirmation(s, t, &mut layer);
     overlay_root(body, layer)
 }

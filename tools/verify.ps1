@@ -103,6 +103,20 @@ function Test-Desktop {
     if (!($general | Where-Object { $_.key -eq 'shortcut-keys' -and $_.label -eq 'Ctrl Shift K' })) {
         throw "Shortcut capture failed"
     }
+    foreach ($scene in @("delete-speech", "delete-cleanup")) {
+        & $exe --preview --scene $scene --script tests/delete-model.json --at 0.2 --tree "$run/$scene.json" --snap "$run/$scene.png"
+        if ($LASTEXITCODE) { throw "Model deletion dialog preview failed" }
+        $dialog = (Get-Content "$run/$scene.json" -Raw -Encoding UTF8 | ConvertFrom-Json).elements
+        if (!($dialog | Where-Object { $_.key -eq 'delete-model-dialog' -and $_.role -eq 'dialog' }) -or
+            !($dialog | Where-Object { $_.key -eq 'delete-model-confirm' })) {
+            throw "Missing model deletion confirmation"
+        }
+        & $exe --preview --scene $scene --script tests/delete-model.json --at 0.7 --tree "$run/$scene-cancel.json" --snap "$run/$scene-cancel.png"
+        if ($LASTEXITCODE) { throw "Model deletion cancellation preview failed" }
+        $cancelled = (Get-Content "$run/$scene-cancel.json" -Raw -Encoding UTF8 | ConvertFrom-Json).elements
+        if ($cancelled | Where-Object { $_.key -eq 'delete-model-dialog' -and !$_.inert }) { throw "Cancel did not dismiss the model deletion dialog" }
+    }
+    Write-Host "PASS speech and cleanup deletion dialogs and cancellation"
     Write-Host "PASS Rune navigation, shortcut capture, and vocabulary"
     & $exe --preview --scene update --tree "$run/update.json" --snap "$run/update.png"
     if ($LASTEXITCODE) { throw "Rune update preview failed" }
