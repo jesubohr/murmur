@@ -18,7 +18,7 @@ use std::{
     },
     time::{Duration, Instant},
 };
-use windows::Win32::System::Diagnostics::Debug::Beep;
+use windows_sys::Win32::Media::Audio::{PlaySoundW, SND_ASYNC, SND_MEMORY, SND_NODEFAULT};
 const TAP_MAX: Duration = Duration::from_millis(350);
 
 pub enum Event {
@@ -285,7 +285,7 @@ fn start_recording(state: &Arc<App>) -> Phase {
     }) {
         Ok(recording) => {
             if sounds {
-                beep(880);
+                play_sound(include_bytes!("../assets/sounds/start.wav"));
             }
             set_pipeline_state(state, "listening", None, Some("hold"));
             state.platform.escape(true);
@@ -305,7 +305,7 @@ fn start_recording(state: &Arc<App>) -> Phase {
 fn stop_recording(state: &Arc<App>, recording: Recording) -> Phase {
     state.platform.escape(false);
     if state.settings.read().unwrap().sounds {
-        beep(660);
+        play_sound(include_bytes!("../assets/sounds/stop.wav"));
     }
     let samples = recording.finish();
     let state = state.clone();
@@ -400,10 +400,14 @@ fn deliver(text: &str, paste_mode: &str) -> Result<()> {
     Ok(())
 }
 
-fn beep(frequency: u32) {
-    std::thread::spawn(move || unsafe {
-        let _ = Beep(frequency, 60);
-    });
+fn play_sound(sound: &'static [u8]) {
+    unsafe {
+        PlaySoundW(
+            sound.as_ptr().cast(),
+            std::ptr::null_mut(),
+            SND_ASYNC | SND_MEMORY | SND_NODEFAULT,
+        );
+    }
 }
 
 fn current_status(state: &App) -> Status {
