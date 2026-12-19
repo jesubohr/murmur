@@ -91,13 +91,13 @@ fn bench(file: &str, settings: &Settings) -> Result<Value> {
         let mut stt = Stt::load_model(settings.speech_model, device)?;
         let load_ms = started.elapsed().as_millis();
         let started = Instant::now();
-        stt.transcribe(&samples, |_| Ok(()))?;
+        stt.transcribe(&samples, None, |_| Ok(()))?;
         let first_ms = started.elapsed().as_millis();
         let mut times = vec![];
         let mut text = String::new();
         for _ in 0..5 {
             let started = Instant::now();
-            text = stt.transcribe(&samples, |_| Ok(()))?;
+            text = stt.transcribe(&samples, None, |_| Ok(()))?;
             times.push(started.elapsed().as_millis());
         }
         runs.push(json!({

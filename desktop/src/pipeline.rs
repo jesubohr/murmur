@@ -33,7 +33,7 @@ pub fn run(stt: &mut Stt, llm: Option<&mut Llm>, settings: &Settings, samples: &
     let start = Instant::now();
 
     on_progress(Stage::Transcribing, 0.0)?;
-    let raw = stt.transcribe(samples, |progress| on_progress(Stage::Transcribing, progress))?;
+    let raw = stt.transcribe(samples, crate::language::requested(&settings.speech_language), |progress| on_progress(Stage::Transcribing, progress))?;
     let stt_ms = start.elapsed().as_millis() as u64;
     if raw.is_empty() {
         return Ok(None);

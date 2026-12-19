@@ -5,6 +5,8 @@ mod audio;
 mod cli;
 mod desktop;
 mod gpu;
+mod i18n;
+mod language;
 mod llm;
 mod logger;
 mod models;

@@ -7,6 +7,7 @@
 
 use super::{Desktop, hint, section};
 use crate::{
+    i18n::{self, Text},
     models::{CleanupModel, SpeechModel},
     ui::{
         base::{glyph, overlay_root},
@@ -170,7 +171,7 @@ fn header(s: &Desktop, t: &Theme, step: Step) -> El {
         .child(text("Murmur").font(weight(t.ty.lg, 740.)).color(t.ink()))
         .child(rune::spacer())
         .child(
-            text(format!("Step {} of {}", step.position() + 1, STEPS.len()))
+            text(i18n::step_of(s.lang, step.position() + 1, STEPS.len()))
                 .font(t.ty.sm)
                 .color(t.ink_muted()),
         )
@@ -189,6 +190,7 @@ fn known_installed(s: &Desktop, installed: bool) -> bool {
 }
 
 fn welcome(s: &Desktop, t: &Theme) -> El {
+    let lang = s.lang;
     let feature = |icon: &'static rune::Icon, title: &str, detail: &str| {
         row()
             .w_full()
@@ -211,33 +213,27 @@ fn welcome(s: &Desktop, t: &Theme) -> El {
     col()
         .w_full()
         .gap(14.)
-        .child(title(t, "Welcome to Murmur"))
-        .child(hint(
-            t,
-            "Private dictation for every app. Speak, and the words appear where you type.",
-        ))
+        .child(title(t, i18n::t(lang, Text::WelcomeToMurmur)))
+        .child(hint(t, i18n::t(lang, Text::WelcomeHint)))
         .child(feature(
             &icons::KEY_COMMAND,
-            "Dictate anywhere",
-            &format!(
-                "Hold {} in any app. Tap it for hands-free recording.",
-                s.settings.hotkey.replace('+', " ")
-            ),
+            i18n::t(lang, Text::DictateAnywhere),
+            &i18n::dictate_anywhere(lang, &s.settings.hotkey.replace('+', " ")),
         ))
         .child(feature(
             &icons::SPARKLE,
-            "Clean text as you go",
-            "Filler words go away and punctuation is fixed before the text is pasted.",
+            i18n::t(lang, Text::CleanTextAsYouGo),
+            i18n::t(lang, Text::CleanTextAsYouGoHint),
         ))
         .child(feature(
             &icons::FILE_TEXT,
-            "Transcribe recordings",
-            "Choose an audio file to turn a meeting or voice memo into text.",
+            i18n::t(lang, Text::TranscribeRecordings),
+            i18n::t(lang, Text::TranscribeRecordingsHint),
         ))
         .child(feature(
             &icons::SHIELD,
-            "Stays on your PC",
-            "Speech and cleanup run locally. No audio or text is sent to a server.",
+            i18n::t(lang, Text::StaysOnPc),
+            i18n::t(lang, Text::StaysOnPcHint),
         ))
 }
 
@@ -254,8 +250,8 @@ fn speech_label(model: SpeechModel) -> String {
     format!("{name} - {}", size_label(size))
 }
 
-fn cleanup_label(model: CleanupModel) -> String {
-    let (name, size) = super::preferences::cleanup_info(model);
+fn cleanup_label(model: CleanupModel, lang: i18n::Lang) -> String {
+    let (name, size) = super::preferences::cleanup_info(model, lang);
     format!("{name} - {size}")
 }
 
@@ -263,16 +259,17 @@ fn speech_options() -> Vec<String> {
     SpeechModel::ALL.into_iter().map(speech_label).collect()
 }
 
-fn cleanup_options() -> Vec<String> {
+fn cleanup_options(lang: i18n::Lang) -> Vec<String> {
     [CleanupModel::Eloq, CleanupModel::Qwen, CleanupModel::Gemma]
         .into_iter()
-        .map(cleanup_label)
+        .map(|model| cleanup_label(model, lang))
         .collect()
 }
 
 fn models(s: &Desktop, t: &Theme, layer: &mut Vec<El>) -> El {
+    let lang = s.lang;
     let speech_options = speech_options();
-    let cleanup_options = cleanup_options();
+    let cleanup_options = cleanup_options(lang);
     let speech = s.settings.speech_model;
     let cleanup = s.settings.cleanup_model;
     let speech_progress = s
@@ -286,7 +283,7 @@ fn models(s: &Desktop, t: &Theme, layer: &mut Vec<El>) -> El {
     let speech_select = super::preferences::select(
         s,
         "onboarding-speech",
-        "Speech model",
+        i18n::t(lang, Text::SpeechModels),
         &speech_options,
         &speech_label(speech),
     )
@@ -305,17 +302,17 @@ fn models(s: &Desktop, t: &Theme, layer: &mut Vec<El>) -> El {
     let cleanup_select = super::preferences::select(
         s,
         "onboarding-cleanup",
-        "Cleanup model",
+        i18n::t(lang, Text::CleanupModel),
         &cleanup_options,
-        &cleanup_label(cleanup),
+        &cleanup_label(cleanup, lang),
     )
     .width(380.)
     .disabled(s.cleanup.is_some())
-    .on_choose(|s: &mut Desktop, value: &str| {
+    .on_choose(move |s: &mut Desktop, value: &str| {
         s.menu = None;
         if let Some(model) = [CleanupModel::Eloq, CleanupModel::Qwen, CleanupModel::Gemma]
             .into_iter()
-            .find(|model| cleanup_label(*model) == value)
+            .find(|model| cleanup_label(*model, lang) == value)
         {
             s.settings.cleanup_model = model;
         }
@@ -324,31 +321,36 @@ fn models(s: &Desktop, t: &Theme, layer: &mut Vec<El>) -> El {
     col()
         .w_full()
         .gap(14.)
-        .child(title(t, "Choose your models"))
-        .child(hint(
-            t,
-            "Murmur runs the models on your PC. The defaults suit most people.",
-        ))
-        .child(section(t, "Speech recognition"))
+        .child(title(t, i18n::t(lang, Text::ChooseYourModels)))
+        .child(hint(t, i18n::t(lang, Text::ChooseYourModelsHint)))
+        .child(section(t, i18n::t(lang, Text::SpeechRecognition)))
         .child(speech_select)
         .child(download_state(
             t,
+            lang,
             "onboarding-speech-state",
             known_installed(s, speech.installed()),
             speech_progress,
         ))
-        .child(section(t, "AI cleanup"))
+        .child(section(t, i18n::t(lang, Text::PageCleanup)))
         .child(cleanup_select)
         .child(download_state(
             t,
+            lang,
             "onboarding-cleanup-state",
             known_installed(s, cleanup.installed()),
             cleanup_progress,
         ))
-        .child(hint(t, "You can change models later in Settings."))
+        .child(hint(t, i18n::t(lang, Text::ChangeModelsLater)))
 }
 
-fn download_state(t: &Theme, id: &str, installed: bool, progress: Option<f32>) -> El {
+fn download_state(
+    t: &Theme,
+    lang: i18n::Lang,
+    id: &str,
+    installed: bool,
+    progress: Option<f32>,
+) -> El {
     if let Some(value) = progress {
         return Progress::new(id, value)
             .width(260.)
@@ -358,45 +360,62 @@ fn download_state(t: &Theme, id: &str, installed: bool, progress: Option<f32>) -
     if installed {
         row().gap(6.).center_y()
             .child(glyph(&icons::CHECK, 14., t.c.accent.fg))
-            .child(text("Downloaded").font(t.ty.sm).color(t.c.accent.fg))
+            .child(
+                text(i18n::t(lang, Text::Downloaded))
+                    .font(t.ty.sm)
+                    .color(t.c.accent.fg),
+            )
     } else {
-        text("Not downloaded yet")
+        text(i18n::t(lang, Text::NotDownloaded))
             .font(t.ty.sm)
             .color(t.ink_muted())
     }
 }
 
-fn download_label(installed: bool, progress: Option<f32>) -> String {
-    if installed { "Ready".into() }
-    else if let Some(progress) = progress { format!("{:.0}%", progress * 100.) }
-    else { "Needs retry".into() }
-}
-
 fn close_downloads(s: &mut Desktop) { s.menu = None; }
 
 fn download_control(s: &Desktop, t: &Theme, layer: &mut Vec<El>) -> El {
-    let speech = download_label(known_installed(s, s.settings.speech_model.installed()),
-        s.speech.filter(|(m, _)| *m == s.settings.speech_model).map(|(_, p)| p));
-    let cleanup = download_label(known_installed(s, s.settings.cleanup_model.installed()),
-        s.cleanup.filter(|(m, _)| *m == s.settings.cleanup_model).map(|(_, p)| p));
-    let title = if speech == "Ready" && cleanup == "Ready" { "Models ready" }
-        else if speech == "Needs retry" || cleanup == "Needs retry" { "Download needs attention" }
-        else { "Downloading models" };
+    let lang = s.lang;
+    let speech_installed = known_installed(s, s.settings.speech_model.installed());
+    let cleanup_installed = known_installed(s, s.settings.cleanup_model.installed());
+    let speech_progress = s
+        .speech
+        .filter(|(m, _)| *m == s.settings.speech_model)
+        .map(|(_, p)| p);
+    let cleanup_progress = s
+        .cleanup
+        .filter(|(m, _)| *m == s.settings.cleanup_model)
+        .map(|(_, p)| p);
+    let speech = i18n::download_label(lang, speech_installed, speech_progress);
+    let cleanup = i18n::download_label(lang, cleanup_installed, cleanup_progress);
+    let ready = speech_installed && cleanup_installed;
+    let retry = (!speech_installed && speech_progress.is_none())
+        || (!cleanup_installed && cleanup_progress.is_none());
+    let title = i18n::t(
+        lang,
+        if ready {
+            Text::ModelsReady
+        } else if retry {
+            Text::DownloadNeedsAttention
+        } else {
+            Text::DownloadingModels
+        },
+    );
     let open = s.menu == Some("onboarding-download-toggle");
     let trigger = row().key("onboarding-download-toggle").role("button")
-        .label(format!("{title}. Speech {speech}, Cleanup {cleanup}. Show download details"))
+        .label(i18n::download_trigger(lang, title, &speech, &cleanup))
         .expanded(open).focusable(true).focus_ring(2., 2., t.c.accent.fg).w(280.).h(48.).px(12.).gap(8.)
         .center_y().radius(11.).fill(t.c.surface.bg).border(1., t.c.line)
-        .child(col().grow(1.).gap(2.)
-            .child(text(title).font(t.ty.base).color(t.ink()))
-            .child(text(format!("Speech {speech}, Cleanup {cleanup}")).font(t.ty.sm).color(t.ink_muted())))
+        .child(col().grow(1.).min_w(0.).gap(2.)
+            .child(text(title).font(t.ty.base).color(t.ink()).truncate().min_w(0.))
+            .child(text(i18n::speech_cleanup(lang, &speech, &cleanup)).font(t.ty.sm).color(t.ink_muted()).truncate().min_w(0.)))
         .child(glyph(if open { &icons::CHEVRON_DOWN } else { &icons::CHEVRON_UP }, 16., t.ink_muted()))
         .on_press_tx(|s: &mut Desktop, tx: &mut rune::Tx| {
             tx.instant();
             s.menu = if s.menu == Some("onboarding-download-toggle") { None } else { Some("onboarding-download-toggle") };
         });
     if open {
-        let panel = col().key("onboarding-download-panel").role("region").label("Model downloads")
+        let panel = col().key("onboarding-download-panel").role("region").label(i18n::t(lang, Text::ModelDownloads))
             .w(320.).padding(16.).radius(13.).fill(t.c.surface.bg).border(1., t.c.line)
             .child(downloads(s, t))
             .focus_return("onboarding-download-toggle")
@@ -409,24 +428,25 @@ fn download_control(s: &Desktop, t: &Theme, layer: &mut Vec<El>) -> El {
 }
 
 fn downloads(s: &Desktop, t: &Theme) -> El {
+    let lang = s.lang;
     let speech = s.settings.speech_model;
     let cleanup = s.settings.cleanup_model;
     let mut panel = col().w_full().gap(8.)
         .key("onboarding-downloads")
-        .child(section(t, "Model downloads"));
+        .child(section(t, i18n::t(lang, Text::ModelDownloads)));
     for (id, name, installed, progress, speech_model) in [
         ("onboarding-speech-download", speech.metadata().0,
             known_installed(s, speech.installed()),
             s.speech.filter(|(model, _)| *model == speech).map(|(_, p)| p), true),
-        ("onboarding-cleanup-download", super::preferences::cleanup_info(cleanup).0,
+        ("onboarding-cleanup-download", super::preferences::cleanup_info(cleanup, lang).0,
             known_installed(s, cleanup.installed()),
             s.cleanup.filter(|(model, _)| *model == cleanup).map(|(_, p)| p), false),
     ] {
         let mut item = col().w_full().gap(4.)
             .child(text(name).font(t.ty.base).color(t.ink()))
-            .child(download_state(t, id, installed, progress));
+            .child(download_state(t, lang, id, installed, progress));
         if !installed && progress.is_none() {
-            item = item.child(Button::new(format!("{id}-retry"), "Retry download")
+            item = item.child(Button::new(format!("{id}-retry"), i18n::t(lang, Text::RetryDownload))
                 .variant(ButtonVariant::Secondary)
                 .on_press(move |s: &mut Desktop| {
                     if speech_model { s.get_speech(speech); } else { s.get_cleanup(cleanup); }
@@ -438,18 +458,16 @@ fn downloads(s: &Desktop, t: &Theme) -> El {
 }
 
 fn dictionary(s: &Desktop, t: &Theme) -> El {
+    let lang = s.lang;
     let count = s.settings.vocabulary.len();
     let mut content = col()
         .w_full()
         .gap(14.)
-        .child(title(t, "Teach Murmur your words"))
-        .child(hint(
-            t,
-            "Names, acronyms, and product terms are often misheard. Import them so Murmur writes them exactly.",
-        ))
+        .child(title(t, i18n::t(lang, Text::TeachMurmurYourWords)))
+        .child(hint(t, i18n::t(lang, Text::TeachMurmurYourWordsHint)))
         .child(
             row().w_full().gap(8.).child(
-                Button::new("onboarding-import", "Import dictionary")
+                Button::new("onboarding-import", i18n::t(lang, Text::ImportDictionary))
                     .variant(ButtonVariant::Secondary)
                     .instant()
                     .on_press(|s: &mut Desktop| super::dictionary::import_file(s))
@@ -457,7 +475,7 @@ fn dictionary(s: &Desktop, t: &Theme) -> El {
             ),
         );
     if count > 0 {
-        content = content.child(hint(t, format!("{count} vocabulary terms ready.")));
+        content = content.child(hint(t, i18n::terms_ready(lang, count)));
     }
     let selected = s.onboarding.as_ref().map_or(0, |onboarding| onboarding.file_format);
     let mut formats = row().gap(8.);
@@ -470,29 +488,33 @@ fn dictionary(s: &Desktop, t: &Theme) -> El {
             }).build(t));
     }
     let example = match selected {
-        1 => "Use a word or term column:\nword\nChatGPT\nKubernetes cluster",
-        2 => "Use a list of words or phrases:\n[\"ChatGPT\", \"Kubernetes cluster\"]",
-        _ => "Use one word or phrase per line:\nChatGPT\nKubernetes cluster",
+        1 => format!(
+            "{}\nword\nChatGPT\nKubernetes cluster",
+            i18n::t(lang, Text::UseWordColumn)
+        ),
+        2 => format!(
+            "{}\n[\"ChatGPT\", \"Kubernetes cluster\"]",
+            i18n::t(lang, Text::UseWordList)
+        ),
+        _ => format!(
+            "{}\nChatGPT\nKubernetes cluster",
+            i18n::t(lang, Text::UseOnePerLine)
+        ),
     };
     content = content.child(formats).child(hint(t, example));
-    content.child(hint(
-        t,
-        "Optional. Import a TXT, CSV, or JSON file. You can add more later in Dictionary.",
-    ))
+    content.child(hint(t, i18n::t(lang, Text::DictionaryOptionalHint)))
 }
 
 fn ready(s: &Desktop, t: &Theme) -> El {
+    let lang = s.lang;
     let speech = s.settings.speech_model;
     let cleanup = s.settings.cleanup_model;
     let missing = s.core.is_some() && (!speech.installed() || !cleanup.installed());
     let mut content = col()
         .w_full()
         .gap(14.)
-        .child(title(t, "You're ready"))
-        .child(hint(
-            t,
-            "Press and hold this shortcut in any app, then speak. Release to type the text.",
-        ))
+        .child(title(t, i18n::t(lang, Text::YoureReady)))
+        .child(hint(t, i18n::t(lang, Text::ReadyHint)))
         .child(
             row().w_full().center().py(4.).child(
                 Kbd::new(
@@ -502,18 +524,15 @@ fn ready(s: &Desktop, t: &Theme) -> El {
                 .build(t),
             ),
         )
-        .child(section(t, "Your setup"))
-        .child(summary_line(t, "Speech", speech.metadata().0))
+        .child(section(t, i18n::t(lang, Text::YourSetup)))
+        .child(summary_line(t, i18n::t(lang, Text::Speech), speech.metadata().0))
         .child(summary_line(
             t,
-            "Cleanup",
-            super::preferences::cleanup_info(cleanup).0,
+            i18n::t(lang, Text::Cleanup),
+            super::preferences::cleanup_info(cleanup, lang).0,
         ));
     if missing {
-        content = content.child(hint(
-            t,
-            "You can finish setup while downloads continue. Dictation works once the speech model is ready.",
-        ));
+        content = content.child(hint(t, i18n::t(lang, Text::FinishWhileDownloading)));
     }
     content
 }
@@ -532,8 +551,9 @@ fn summary_line(t: &Theme, label: &str, value: &str) -> El {
 }
 
 fn footer(s: &Desktop, t: &Theme, step: Step) -> El {
+    let lang = s.lang;
     let primary = match step {
-        Step::Welcome => Button::new("onboarding-next", "Get started")
+        Step::Welcome => Button::new("onboarding-next", i18n::t(lang, Text::GetStarted))
             .instant()
             .on_press(next),
         Step::Models => {
@@ -541,26 +561,32 @@ fn footer(s: &Desktop, t: &Theme, step: Step) -> El {
                 || !known_installed(s, s.settings.cleanup_model.installed());
             Button::new(
                 "onboarding-start-downloads",
-                if missing {
-                    "Download and continue"
-                } else {
-                    "Continue"
-                },
+                i18n::t(
+                    lang,
+                    if missing {
+                        Text::DownloadAndContinue
+                    } else {
+                        Text::Continue
+                    },
+                ),
             )
             .instant()
             .on_press(start_downloads)
         }
-        Step::Dictionary => Button::new("onboarding-next", "Continue")
+        Step::Dictionary => Button::new("onboarding-next", i18n::t(lang, Text::Continue))
             .instant()
             .on_press(next),
-        Step::Ready => Button::new("onboarding-finish", "Start using Murmur")
-            .instant()
-            .on_press(finish),
+        Step::Ready => Button::new(
+            "onboarding-finish",
+            i18n::t(lang, Text::StartUsingMurmur),
+        )
+        .instant()
+        .on_press(finish),
     };
     let mut bar = row().w_full().center_y().gap(8.);
     if step.previous().is_some() {
         bar = bar.child(
-            Button::new("onboarding-back", "Back")
+            Button::new("onboarding-back", i18n::t(lang, Text::Back))
                 .variant(ButtonVariant::Ghost)
                 .instant()
                 .on_press(back)
@@ -572,13 +598,21 @@ fn footer(s: &Desktop, t: &Theme, step: Step) -> El {
 
 #[cfg(test)]
 mod tests {
-    use super::{Onboarding, STEPS, Step, download_label};
+    use super::{Onboarding, STEPS, Step};
+    use crate::i18n::{self, Lang};
 
     #[test]
     fn download_summary_distinguishes_progress_completion_and_retry() {
-        assert_eq!(download_label(false, Some(0.35)), "35%");
-        assert_eq!(download_label(false, None), "Needs retry");
-        assert_eq!(download_label(true, None), "Ready");
+        assert_eq!(i18n::download_label(Lang::English, false, Some(0.35)), "35%");
+        assert_eq!(
+            i18n::download_label(Lang::English, false, None),
+            "Needs retry"
+        );
+        assert_eq!(i18n::download_label(Lang::English, true, None), "Ready");
+        assert_eq!(
+            i18n::download_label(Lang::Spanish, false, None),
+            "Requiere reintento"
+        );
     }
 
     #[test]

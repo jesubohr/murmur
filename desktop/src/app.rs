@@ -1,6 +1,7 @@
 //! Typed application core for recording, models, and transcription.
 use crate::{
     audio::{self, Recording},
+    i18n::{self, Lang, Text},
     llm::Llm,
     logger, models,
     pipeline::{self, Stage},
@@ -30,6 +31,7 @@ pub enum Event {
     Pipeline {
         stage: String,
         message: Option<String>,
+        language: Lang,
     },
     Level(f32),
     Speech(models::SpeechModel, u64, u64),
@@ -41,13 +43,44 @@ pub enum Event {
 #[derive(Clone)]
 pub struct ComponentStatus {
     pub state: &'static str,
+    /// App-owned text, translated when it is shown.
+    pub hint: Option<Text>,
+    /// Technical detail that stays as it is.
     pub message: Option<String>,
+}
+
+impl ComponentStatus {
+    /// The line shown for this component in the given interface language.
+    pub fn detail(&self, lang: Lang) -> Option<String> {
+        match (self.hint, &self.message) {
+            (Some(hint), Some(message)) => Some(format!("{} {message}", i18n::t(lang, hint))),
+            (Some(hint), None) => Some(i18n::t(lang, hint).into()),
+            (None, message) => message.clone(),
+        }
+    }
 }
 
 fn component(state: &'static str, message: &str) -> ComponentStatus {
     ComponentStatus {
         state,
+        hint: None,
         message: (!message.is_empty()).then(|| message.to_string()),
+    }
+}
+
+fn component_hint(state: &'static str, hint: Text) -> ComponentStatus {
+    ComponentStatus {
+        state,
+        hint: Some(hint),
+        message: None,
+    }
+}
+
+fn component_error(state: &'static str, hint: Text, detail: &str) -> ComponentStatus {
+    ComponentStatus {
+        state,
+        hint: Some(hint),
+        message: (!detail.is_empty()).then(|| detail.to_string()),
     }
 }
 
@@ -57,6 +90,8 @@ pub struct Status {
     pub llm: ComponentStatus,
     pub stt_device_active: String,
     pub llm_device: String,
+    /// Language codes the loaded speech model accepts as a hint.
+    pub speech_languages: Vec<String>,
     pub models_missing: bool,
 }
 
@@ -100,9 +135,15 @@ pub fn start(
     }
     let (messages, inbox) = mpsc::channel();
     let sender = messages.clone();
-    let Some(platform) = platform::start(&initial.hotkey, initial.cleanup_enabled, move |event| {
-        let _ = sender.send(Msg::Platform(event));
-    })?
+    let language = Lang::resolve(&initial.interface_language);
+    let Some(platform) = platform::start(
+        &initial.hotkey,
+        initial.cleanup_enabled,
+        language,
+        move |event| {
+            let _ = sender.send(Msg::Platform(event));
+        },
+    )?
     else {
         return Ok(None);
     };
@@ -119,6 +160,7 @@ pub fn start(
             llm: component("loading", ""),
             stt_device_active: String::new(),
             llm_device: String::new(),
+            speech_languages: Vec::new(),
             models_missing: false,
         }),
         messages,
@@ -166,6 +208,7 @@ fn set_pipeline_state(state: &Arc<App>, stage: &str, message: Option<&str>, mode
     (state.emit)(Event::Pipeline {
         stage: stage.into(),
         message: message.map(str::to_owned),
+        language: state.language(),
     });
     let linger = match stage {
         "done" | "cancelled" => Duration::from_millis(600),
@@ -265,11 +308,12 @@ fn hotkey_worker(state: Arc<App>, inbox: Receiver<Msg>) {
 }
 
 fn start_recording(state: &Arc<App>) -> Phase {
+    let lang = state.language();
     // A file transcription holds the lock for minutes, so never wait for it here.
     let problem = match state.stt.try_lock() {
         Ok(stt) if stt.is_some() => None,
-        Err(TryLockError::WouldBlock) => Some("Murmur is transcribing a file"),
-        _ => Some("Speech model is still loading"),
+        Err(TryLockError::WouldBlock) => Some(i18n::t(lang, Text::MurmurTranscribingFile)),
+        _ => Some(i18n::t(lang, Text::SpeechModelStillLoading)),
     };
     if let Some(message) = problem {
         show_error(state, message);
@@ -296,7 +340,10 @@ fn start_recording(state: &Arc<App>) -> Phase {
             }
         }
         Err(error) => {
-            show_error(state, &format!("Microphone: {error:#}"));
+            show_error(
+                state,
+                &format!("{} {error:#}", i18n::t(lang, Text::MicrophonePrefix)),
+            );
             Phase::Idle
         }
     }
@@ -318,10 +365,11 @@ fn stop_recording(state: &Arc<App>, recording: Recording) -> Phase {
 
 fn process(state: &Arc<App>, samples: &[f32]) {
     let settings = state.settings.read().unwrap().clone();
+    let lang = Lang::resolve(&settings.interface_language);
     let mut stt = state.stt.lock().unwrap();
     let mut llm = state.llm.lock().unwrap();
     let Some(stt) = stt.as_mut() else {
-        return show_error(state, "Speech model is not loaded");
+        return show_error(state, i18n::t(lang, Text::SpeechModelNotLoaded));
     };
 
     let result = pipeline::run(stt, llm.as_mut(), &settings, samples, |stage, progress| {
@@ -345,7 +393,10 @@ fn process(state: &Arc<App>, samples: &[f32]) {
             );
             add_history(state, &output);
             if let Err(error) = deliver(&output.cleaned, &settings.paste_mode) {
-                return show_error(state, &format!("Paste failed: {error:#}"));
+                return show_error(
+                    state,
+                    &i18n::with_detail(lang, Text::PasteFailed, &format!("{error:#}")),
+                );
             }
             set_pipeline_state(state, "done", None, None);
         }
@@ -353,7 +404,10 @@ fn process(state: &Arc<App>, samples: &[f32]) {
             log::info!("Nothing to paste (too short, silent or empty)");
             set_pipeline_state(state, "idle", None, None);
         }
-        Err(error) => show_error(state, &format!("Transcription failed: {error:#}")),
+        Err(error) => show_error(
+            state,
+            &i18n::with_detail(lang, Text::TranscriptionFailed, &format!("{error:#}")),
+        ),
     }
 }
 
@@ -369,6 +423,7 @@ fn add_history(state: &App, output: &pipeline::Output) -> HistoryEntry {
         llm_ms: output.llm_ms,
         total_ms: output.total_ms,
         cleanup_used: output.cleanup_used,
+        speech_model: Some(state.settings().speech_model.metadata().0.to_string()),
     };
     let _ = settings::append_history(&entry);
     (state.emit)(Event::History);
@@ -420,16 +475,17 @@ fn set_status(state: &App, update: impl FnOnce(&mut Status)) {
     (state.emit)(Event::Status);
 }
 fn download(state: &Arc<App>, model: models::SpeechModel) -> bool {
+    let lang = state.language();
     if settings::test_dir().is_some() {
         (state.emit)(Event::Speech(model, 0, 0));
         (state.emit)(Event::Error(
-            "Model downloads are disabled in the test profile".into(),
+            i18n::t(lang, Text::ModelDownloadsDisabledTest).into(),
         ));
         return false;
     }
     if state.downloading.swap(true, Ordering::SeqCst) {
         (state.emit)(Event::Error(
-            "A speech model download is in progress".into(),
+            i18n::t(lang, Text::SpeechDownloadInProgress).into(),
         ));
         return false;
     }
@@ -444,10 +500,16 @@ fn download(state: &Arc<App>, model: models::SpeechModel) -> bool {
     state.downloading.store(false, Ordering::SeqCst);
     (state.emit)(Event::Speech(model, 0, 0));
     if let Err(error) = result {
-        let message = format!("Model download failed: {error:#}");
+        let message = i18n::with_detail(
+            lang,
+            Text::ModelDownloadFailed,
+            &format!("{error:#}"),
+        );
         log::error!("{message}");
         if state.settings().speech_model == model {
-            set_status(state, |s| s.stt = component("error", &message));
+            set_status(state, |s| {
+                s.stt = component_error("error", Text::ModelDownloadFailed, &format!("{error:#}"))
+            });
         }
         (state.emit)(Event::Error(message));
         return false;
@@ -456,14 +518,18 @@ fn download(state: &Arc<App>, model: models::SpeechModel) -> bool {
 }
 fn load_stt(state: &Arc<App>) {
     let mut active = state.stt.lock().unwrap();
-    set_status(state, |s| s.stt = component("loading", ""));
+    set_status(state, |s| {
+        s.stt = component("loading", "");
+        s.stt_device_active.clear();
+        s.speech_languages.clear();
+    });
     active.take();
     let settings = state.settings.read().unwrap().clone();
     let device = settings.stt_device;
     let model = settings.speech_model;
     if !model.installed() {
         set_status(state, |s| {
-            s.stt = component("missing", "Download the selected speech model in Engine")
+            s.stt = component_hint("missing", Text::DownloadSpeechModelInEngine)
         });
         return;
     }
@@ -484,15 +550,20 @@ fn load_stt(state: &Arc<App>) {
                 logger::since_main_ms()
             );
             let label = stt.device_label.clone();
+            let languages = stt.supported_languages().to_vec();
             *active = Some(stt);
             set_status(state, |s| {
                 s.stt = component("ready", "");
                 s.stt_device_active = label;
+                s.speech_languages = languages;
             });
         }
         Err(error) => {
             log::error!("STT failed to load: {error:#}");
-            set_status(state, |s| s.stt = component("error", &format!("{error:#}")));
+            set_status(state, |s| {
+                s.stt = component("error", &format!("{error:#}"));
+                s.speech_languages.clear();
+            });
         }
     }
 }
@@ -503,11 +574,12 @@ fn load_llm(state: &Arc<App>) {
         s.llm_device.clear();
     });
     let mut active = state.llm.lock().unwrap();
-    let model = state.settings.read().unwrap().cleanup_model;
+    let settings = state.settings();
+    let model = settings.cleanup_model;
     active.take();
     if !model.installed() {
         set_status(state, |s| {
-            s.llm = component("missing", "Download the selected model in AI Cleanup")
+            s.llm = component_hint("missing", Text::DownloadCleanupModelInCleanup)
         });
         return;
     }
@@ -536,14 +608,16 @@ fn transcribe_file_blocking(
     let cancelled = || state.cancel_file.load(Ordering::SeqCst);
     let mut settings = state.settings.read().unwrap().clone();
     settings.cleanup_enabled = cleanup;
+    let lang = Lang::resolve(&settings.interface_language);
     let mut stt = state.stt.lock().unwrap();
     let mut llm = state.llm.lock().unwrap();
     let Some(stt) = stt.as_mut() else {
-        return Err("Speech model is still loading".into());
+        return Err(i18n::t(lang, Text::SpeechModelStillLoading).into());
     };
 
-    let samples =
-        audio::read_file(path).map_err(|e| format!("Could not read the audio file: {e:#}"))?;
+    let samples = audio::read_file(path).map_err(|e| {
+        i18n::with_detail(lang, Text::CouldNotReadAudioFile, &format!("{e:#}"))
+    })?;
     if cancelled() {
         return Err("Cancelled".into());
     }
@@ -562,13 +636,13 @@ fn transcribe_file_blocking(
         if cancelled() {
             "Cancelled".to_string()
         } else {
-            format!("Transcription failed: {e:#}")
+            i18n::with_detail(lang, Text::TranscriptionFailed, &format!("{e:#}"))
         }
     })?;
     if cancelled() {
         return Err("Cancelled".into());
     }
-    let output = output.ok_or("No speech found in this file")?;
+    let output = output.ok_or_else(|| i18n::t(lang, Text::NoSpeechFound).to_string())?;
 
     log::info!(
         "Transcribed file {:.1}s: stt {} ms, llm {} ms, {} characters",
@@ -586,26 +660,32 @@ impl App {
     pub fn settings(&self) -> Settings {
         self.settings.read().unwrap().clone()
     }
+    /// The interface language for the current settings.
+    pub fn language(&self) -> Lang {
+        Lang::resolve(&self.settings.read().unwrap().interface_language)
+    }
     pub fn status(&self) -> Status {
         current_status(self)
     }
     pub fn save(self: &Arc<Self>, settings: Settings) -> Result<(), String> {
         let old = self.settings();
+        let lang = Lang::resolve(&settings.interface_language);
         if settings.speech_model != old.speech_model && !settings.speech_model.installed() {
-            return Err("Download this speech model first.".into());
+            return Err(i18n::t(lang, Text::DownloadThisSpeechModelFirst).into());
         }
         if settings.cleanup_model != old.cleanup_model && !settings.cleanup_model.installed() {
-            return Err("Download this cleanup model first.".into());
+            return Err(i18n::t(lang, Text::DownloadThisCleanupModelFirst).into());
         }
         if settings.hotkey != old.hotkey {
             self.platform
                 .set_hotkey(&settings.hotkey)
-                .map_err(|e| format!("Could not use {}: {e}", settings.hotkey))?;
+                .map_err(|e| i18n::could_not_use_hotkey(lang, &settings.hotkey, &e.to_string()))?;
         }
         let apply = || -> Result<(), String> {
             if settings.launch_at_login != old.launch_at_login && settings::test_dir().is_none() {
-                platform::autostart(settings.launch_at_login)
-                    .map_err(|e| format!("Launch at login: {e}"))?;
+                platform::autostart(settings.launch_at_login).map_err(|e| {
+                    i18n::with_detail(lang, Text::LaunchAtLoginPrefix, &e.to_string())
+                })?;
             }
             settings.save().map_err(|e| e.to_string())
         };
@@ -620,6 +700,9 @@ impl App {
         }
         *self.settings.write().unwrap() = settings.clone();
         self.platform.cleanup(settings.cleanup_enabled);
+        if settings.interface_language != old.interface_language {
+            self.platform.language(lang);
+        }
         (self.emit)(Event::Settings);
         if settings.cleanup_model != old.cleanup_model {
             let state = self.clone();
@@ -654,23 +737,24 @@ impl App {
         Ok(())
     }
     pub fn delete_model(self: &Arc<Self>, model: models::DownloadedModel) -> Result<(), String> {
+        let lang = self.language();
         if settings::test_dir().is_some() {
-            return Err("Model deletion is disabled in the test profile".into());
+            return Err(i18n::t(lang, Text::ModelDeletionDisabledTest).into());
         }
         if matches!(model, models::DownloadedModel::Cleanup(models::CleanupModel::Eloq)) {
-            return Err("Eloq is included with Murmur and cannot be deleted.".into());
+            return Err(i18n::t(lang, Text::EloqIncluded).into());
         }
         let result = match model {
             models::DownloadedModel::Speech(model_id) => {
                 if self.downloading.swap(true, Ordering::SeqCst) {
-                    return Err("Wait for the speech download to finish.".into());
+                    return Err(i18n::t(lang, Text::WaitForSpeechDownload).into());
                 }
                 let result = (|| {
-                    let mut active = self.stt.try_lock().map_err(|_| "The speech model is in use. Try again when it is idle.".to_string())?;
+                    let mut active = self.stt.try_lock().map_err(|_| i18n::t(lang, Text::SpeechModelInUse).to_string())?;
                     if self.settings().speech_model == model_id { active.take(); }
                     let result = model.delete().map_err(|e| e.to_string());
                     if self.settings().speech_model == model_id {
-                        set_status(self, |s| { s.stt = component("missing", "Download the selected speech model in Engine"); s.stt_device_active.clear(); });
+                        set_status(self, |s| { s.stt = component_hint("missing", Text::DownloadSpeechModelInEngine); s.stt_device_active.clear(); s.speech_languages.clear(); });
                     }
                     result
                 })();
@@ -678,12 +762,12 @@ impl App {
                 result
             }
             models::DownloadedModel::Cleanup(model_id) => {
-                let _download = CLEANUP_DOWNLOAD.try_lock().map_err(|_| "Wait for the cleanup download to finish.".to_string())?;
-                let mut active = self.llm.try_lock().map_err(|_| "The cleanup model is in use. Try again when it is idle.".to_string())?;
+                let _download = CLEANUP_DOWNLOAD.try_lock().map_err(|_| i18n::t(lang, Text::WaitForCleanupDownload).to_string())?;
+                let mut active = self.llm.try_lock().map_err(|_| i18n::t(lang, Text::CleanupModelInUse).to_string())?;
                 if self.settings().cleanup_model == model_id { active.take(); }
                 let result = model.delete().map_err(|e| e.to_string());
                 if self.settings().cleanup_model == model_id {
-                    set_status(self, |s| { s.llm = component("missing", "Download the selected model in AI Cleanup"); s.llm_device.clear(); });
+                    set_status(self, |s| { s.llm = component_hint("missing", Text::DownloadCleanupModelInCleanup); s.llm_device.clear(); });
                 }
                 result
             }
@@ -710,10 +794,11 @@ impl App {
     pub fn download_cleanup(self: &Arc<Self>, model: models::CleanupModel) {
         let state = self.clone();
         std::thread::spawn(move || {
+            let lang = state.language();
             let result = (|| -> Result<()> {
                 let _guard = CLEANUP_DOWNLOAD
                     .try_lock()
-                    .map_err(|_| anyhow!("A cleanup download is in progress"))?;
+                    .map_err(|_| anyhow!(i18n::t(lang, Text::CleanupDownloadInProgress)))?;
                 if !model.installed() {
                     let mut last = Instant::now() - Duration::from_secs(1);
                     models::download(
@@ -736,8 +821,10 @@ impl App {
                     }
                 }
                 Err(error) => {
-                    (state.emit)(Event::Error(format!(
-                        "Cleanup model download failed: {error:#}"
+                    (state.emit)(Event::Error(i18n::with_detail(
+                        lang,
+                        Text::CleanupModelDownloadFailed,
+                        &format!("{error:#}"),
                     )));
                 }
             }
@@ -758,5 +845,34 @@ impl App {
         self.cancel();
         let _ = self.messages.send(Msg::Shutdown);
         self.llm.lock().unwrap().take();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn component_hints_follow_the_interface_language() {
+        let status = component_hint("missing", Text::DownloadSpeechModelInEngine);
+        assert_eq!(
+            status.detail(Lang::English).as_deref(),
+            Some("Download the selected speech model in Engine")
+        );
+        assert_eq!(
+            status.detail(Lang::Spanish).as_deref(),
+            Some("Descarga el modelo de voz seleccionado en Motor")
+        );
+    }
+
+    #[test]
+    fn technical_details_stay_as_they_are() {
+        let status = component_error("error", Text::ModelDownloadFailed, "connection reset");
+        assert_eq!(
+            status.detail(Lang::Spanish).as_deref(),
+            Some("No se pudo descargar el modelo: connection reset")
+        );
+        let raw = component("error", "device lost");
+        assert_eq!(raw.detail(Lang::Spanish).as_deref(), Some("device lost"));
     }
 }

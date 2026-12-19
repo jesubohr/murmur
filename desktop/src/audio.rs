@@ -32,6 +32,13 @@ pub fn has_speech(samples: &[f32]) -> bool {
     samples.len() >= MIN_SAMPLES && samples.iter().any(|s| s.abs() >= SILENCE_PEAK)
 }
 
+/// Maps a microphone RMS to the 0..1 level the recording HUD draws. The square root
+/// spreads quiet speech over the visible range and the 12x lift puts ordinary speech near
+/// the top.
+pub fn level_from_rms(rms: f32) -> f32 {
+    (rms.max(0.) * 12.0).sqrt().min(1.0)
+}
+
 pub enum Recording {
     Fixture(Vec<f32>),
     Live {
@@ -133,7 +140,7 @@ where
             if last_level.elapsed() >= Duration::from_millis(50) {
                 last_level = Instant::now();
                 let rms = (mono.iter().map(|s| s * s).sum::<f32>() / mono.len().max(1) as f32).sqrt();
-                on_level((rms * 12.0).sqrt().min(1.0));
+                on_level(level_from_rms(rms));
             }
             buffer.lock().unwrap().extend_from_slice(&mono);
         },
@@ -251,6 +258,20 @@ mod tests {
         assert!(!has_speech(&vec![1.0; MIN_SAMPLES - 1]));
         assert!(!has_speech(&vec![0.0; SAMPLE_RATE as usize]));
         assert!(has_speech(&vec![-SILENCE_PEAK; MIN_SAMPLES]));
+    }
+
+    #[test]
+    fn level_normalization_covers_the_speech_range() {
+        assert_eq!(level_from_rms(0.0), 0.0);
+        assert_eq!(level_from_rms(-0.5), 0.0);
+        let quiet_room = level_from_rms(0.001);
+        let soft_speech = level_from_rms(0.01);
+        let speech = level_from_rms(0.03);
+        assert!(quiet_room < 0.15, "quiet room {quiet_room}");
+        assert!((0.3..0.4).contains(&soft_speech), "soft speech {soft_speech}");
+        assert!(speech > 0.55, "speech {speech}");
+        assert_eq!(level_from_rms(0.1), 1.0);
+        assert_eq!(level_from_rms(f32::NAN), 0.0);
     }
 
     #[test]

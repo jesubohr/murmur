@@ -1,4 +1,5 @@
 use super::{El, Theme, col, glyph, hint, icons, row, text};
+use crate::i18n::{self, Lang};
 use semver::Version;
 use std::time::Duration;
 
@@ -27,15 +28,15 @@ pub(super) fn check() -> anyhow::Result<Option<Version>> {
     Ok(newer_version(CURRENT, &release.tag_name))
 }
 
-pub(super) fn footer(t: &Theme, update: Option<&Version>) -> El {
+pub(super) fn footer(t: &Theme, update: Option<&Version>, lang: Lang) -> El {
     let mut footer = col().w_full().gap(10.);
     if let Some(version) = update {
-        let label = format!("v{version} available");
+        let version = version.to_string();
         footer = footer.child(
             row()
                 .key("download-update")
                 .href("https://murmur.jesubohr.dev/download")
-                .label(format!("Download Murmur v{version}"))
+                .label(i18n::download_update(lang, &version))
                 .focusable(true)
                 .focus_ring(2., 2., t.c.accent.fg)
                 .w_full()
@@ -47,7 +48,7 @@ pub(super) fn footer(t: &Theme, update: Option<&Version>) -> El {
                 .hover_fill(t.c.accent.fg.alpha(0.2))
                 .child(glyph(&icons::ARROW_DOWN, 15., t.c.accent.fg))
                 .child(
-                    text(label)
+                    text(i18n::update_available(lang, &version))
                         .font(t.ty.sm)
                         .color(t.c.accent.fg)
                         .shrink()

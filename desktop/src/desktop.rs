@@ -2,11 +2,13 @@ mod dictionary;
 mod onboarding;
 mod overlay;
 mod preferences;
+mod speech;
 mod transcripts;
 mod updates;
 
 use crate::{
     app::{self, Event},
+    i18n::{self, Lang, Text},
     models::{CleanupModel, SpeechModel},
     settings::Settings,
     ui::{
@@ -16,7 +18,10 @@ use crate::{
         sidebar::{Sidebar, SidebarItem},
     },
 };
-use rune::{App, AppSpec, Cx, El, Icon, Key, KeyEvent, Pixels, ScrollSpec, Tx, col, el, row, text};
+use rune::{
+    App, AppHandle, AppSpec, Cx, El, Icon, Key, KeyEvent, Pixels, ScrollSpec, Tx, col, el, row,
+    text,
+};
 use rune_ui_style::{Role, Theme, ThemeFile, hex, weight};
 use std::{
     path::PathBuf,
@@ -35,18 +40,35 @@ enum Page {
     Engine,
 }
 
-const PAGES: [(Page, &str, &Icon); 6] = [
-    (Page::General, "General", &icons::GEAR),
-    (Page::Transcribe, "Transcribe", &icons::FILE_TEXT),
-    (Page::History, "History", &icons::CLOCK),
-    (Page::Cleanup, "AI cleanup", &icons::SPARKLE),
-    (Page::Dictionary, "Dictionary", &icons::TAG),
-    (Page::Engine, "Engine", &icons::PLUG),
+impl Page {
+    /// A stable key that does not change with the interface language.
+    fn id(self) -> &'static str {
+        match self {
+            Page::General => "General",
+            Page::Transcribe => "Transcribe",
+            Page::History => "History",
+            Page::Cleanup => "AI cleanup",
+            Page::Dictionary => "Dictionary",
+            Page::Engine => "Engine",
+        }
+    }
+}
+
+const PAGES: [(Page, Text, &Icon); 6] = [
+    (Page::General, Text::PageGeneral, &icons::GEAR),
+    (Page::Transcribe, Text::PageTranscribe, &icons::FILE_TEXT),
+    (Page::History, Text::PageHistory, &icons::CLOCK),
+    (Page::Cleanup, Text::PageCleanup, &icons::SPARKLE),
+    (Page::Dictionary, Text::PageDictionary, &icons::TAG),
+    (Page::Engine, Text::PageEngine, &icons::PLUG),
 ];
 
 struct Desktop {
     core: Option<Arc<app::App>>,
+    /// Delivers background work to this window; none in preview scenes and tests.
+    handle: Option<AppHandle<Desktop>>,
     settings: Settings,
+    lang: Lang,
     status: Option<app::Status>,
     page: Page,
     menu: Option<&'static str>,
@@ -60,7 +82,11 @@ struct Desktop {
     transcripts: transcripts::Transcripts,
     onboarding: Option<onboarding::Onboarding>,
     speech: Option<(SpeechModel, f32)>,
+    speech_error: Option<SpeechModel>,
+    model_picker: bool,
     cleanup: Option<(CleanupModel, f32)>,
+    #[cfg(debug_assertions)]
+    hud_preview: Option<f32>,
     logo: Pixels,
     themes: [Theme; 2],
 }
@@ -110,7 +136,9 @@ impl Desktop {
         logo.set(image.width(), image.height(), image.into_raw());
         Self {
             core: None,
+            handle: None,
             settings: Settings::default(),
+            lang: Lang::system(),
             status: None,
             page: Page::General,
             menu: None,
@@ -119,12 +147,16 @@ impl Desktop {
             notice: None,
             update: None,
             last_check: None,
-            microphones: vec!["System default".into()],
+            microphones: Vec::new(),
             dictionary: Default::default(),
             transcripts: Default::default(),
             onboarding: None,
             speech: None,
+            speech_error: None,
+            model_picker: false,
             cleanup: None,
+            #[cfg(debug_assertions)]
+            hud_preview: None,
             logo,
             themes: [theme(false), theme(true)],
         }
@@ -134,6 +166,7 @@ impl Desktop {
         if let Some(core) = &self.core {
             if let Err(error) = core.save(self.settings.clone()) {
                 self.settings = core.settings();
+                self.lang = Lang::resolve(&self.settings.interface_language);
                 self.notice(error);
             }
         }
@@ -162,19 +195,47 @@ impl Desktop {
         self.menu = None;
         self.page = page;
         if page == Page::History && self.core.is_some() {
-            self.transcripts.refresh();
+            self.load_history();
         }
+    }
+
+    /// Loads history off the UI thread when the window can deliver the result.
+    /// A result from an older request, or from before a local change, is dropped.
+    fn load_history(&mut self) {
+        let Some(load) = self.transcripts.begin_load() else {
+            return;
+        };
+        let Some(handle) = self.handle.clone() else {
+            self.transcripts.finish_load(load, crate::settings::read_history(usize::MAX));
+            return;
+        };
+        std::thread::spawn(move || {
+            let entries = crate::settings::read_history(usize::MAX);
+            handle.update(move |s, _| s.transcripts.finish_load(load, entries));
+        });
     }
 
     fn event(&mut self, event: Event) {
         match event {
-            Event::Settings => self.settings = self.core.as_ref().unwrap().settings(),
+            Event::Settings => {
+                self.settings = self.core.as_ref().unwrap().settings();
+                self.lang = Lang::resolve(&self.settings.interface_language);
+            }
             Event::Status => self.status = Some(self.core.as_ref().unwrap().status()),
-            Event::History if self.page == Page::History => self.transcripts.refresh(),
-            Event::Speech(model, done, total) => self.speech = progress(model, done, total),
+            Event::History if self.page == Page::History => self.load_history(),
+            Event::Speech(model, done, total) => {
+                // A finished run without the files on disk failed, so the
+                // card offers the download again as Retry.
+                if total == 0 && done == 0 {
+                    self.speech_error = (!model.installed()).then_some(model);
+                } else {
+                    self.speech_error = None;
+                }
+                self.speech = progress(model, done, total);
+            }
             Event::Cleanup(model, done, total) => self.cleanup = progress(model, done, total),
             Event::File(stage, amount) => self.transcripts.progress(stage, amount),
-            Event::Result(result) => self.transcripts.finish(result),
+            Event::Result(result) => self.transcripts.finish(result, self.lang),
             Event::Error(e) => self.notice(e),
             _ => {}
         }
@@ -185,15 +246,22 @@ fn progress<T>(model: T, done: u64, total: u64) -> Option<(T, f32)> {
     (total != 0 || done != 0).then(|| (model, done as f32 / total.max(1) as f32))
 }
 
-fn poll(s: &mut Desktop, _: f64, tx: &mut Tx) -> bool {
-    let changed = s.transcripts.tick(tx);
+fn poll(s: &mut Desktop, _now: f64, tx: &mut Tx) -> bool {
+    let mut changed = s.transcripts.tick(tx, s.lang);
     if let Some((_, until)) = &s.notice {
         if let Some(wait) = until.checked_duration_since(Instant::now()) {
             tx.wake_after(wait);
         } else {
             s.notice = None;
-            return true;
+            changed = true;
         }
+    }
+    #[cfg(debug_assertions)]
+    if s.hud_preview.is_some() {
+        // The preview follows the frame clock, so its flow matches the overlay's speed.
+        s.hud_preview = Some(_now as f32);
+        tx.wake_after(Duration::from_millis(33));
+        changed = true;
     }
     changed
 }
@@ -212,7 +280,7 @@ fn key(s: &mut Desktop, ev: &KeyEvent, _: &mut Tx) -> bool {
         s.save();
         s.capture(false);
     } else {
-        s.notice("Use Ctrl, Alt, Shift or Win with a key, or press a function key.");
+        s.notice(i18n::t(s.lang, Text::ShortcutNeedsModifier));
     }
     true
 }
@@ -226,9 +294,21 @@ fn spec() -> AppSpec<Desktop> {
             if key(s, ev, tx) {
                 return true;
             }
-            if s.page == Page::History && ev.is_command('z') && !ev.mods.shift && !ev.mods.alt {
-                s.transcripts.undo();
-                return true;
+            if s.page == Page::History {
+                if ev.is_command('f') {
+                    s.transcripts.show_list();
+                    tx.focus_when_shown("history-search-input", true);
+                    return true;
+                }
+                if ev.key == Key::Escape {
+                    if s.transcripts.dismiss() {
+                        return true;
+                    }
+                }
+                if ev.is_command('z') && !ev.mods.shift && !ev.mods.alt {
+                    s.transcripts.undo();
+                    return true;
+                }
             }
             false
         }),
@@ -252,8 +332,66 @@ fn spec() -> AppSpec<Desktop> {
                 s.page = Page::Cleanup;
                 s.deleting_model = Some(crate::models::DownloadedModel::Cleanup(s.settings.cleanup_model));
             }),
+            ("model-picker", |s| {
+                s.settings.interface_language = i18n::ENGLISH.into();
+                s.lang = Lang::English;
+                s.model_picker = true;
+            }),
+            ("model-picker-en", |s| {
+                s.settings.interface_language = i18n::ENGLISH.into();
+                s.settings.speech_language = "en".into();
+                s.lang = Lang::English;
+                s.model_picker = true;
+            }),
+            ("model-picker-es", |s| {
+                s.settings.interface_language = i18n::ENGLISH.into();
+                s.settings.speech_language = "es".into();
+                s.lang = Lang::English;
+                s.model_picker = true;
+            }),
+            ("model-picker-es-interface", |s| {
+                s.settings.interface_language = i18n::SPANISH.into();
+                s.settings.speech_language = "es".into();
+                s.lang = Lang::Spanish;
+                s.model_picker = true;
+            }),
+            ("model-picker-ja-current", |s| {
+                s.settings.interface_language = i18n::ENGLISH.into();
+                s.settings.speech_language = "ja".into();
+                s.settings.speech_model = SpeechModel::Canary;
+                s.lang = Lang::English;
+                s.model_picker = true;
+            }),
+            #[cfg(debug_assertions)]
+            ("model-picker-download", |s| {
+                s.settings.interface_language = i18n::ENGLISH.into();
+                s.settings.speech_language = "en".into();
+                s.lang = Lang::English;
+                s.model_picker = true;
+                s.speech = Some((SpeechModel::Canary, 0.42));
+            }),
+            #[cfg(debug_assertions)]
+            ("model-picker-error", |s| {
+                s.settings.interface_language = i18n::ENGLISH.into();
+                s.settings.speech_language = "en".into();
+                s.lang = Lang::English;
+                s.model_picker = true;
+                s.speech_error = Some(SpeechModel::Canary);
+            }),
+            #[cfg(debug_assertions)]
+            ("hud", |s| s.hud_preview = Some(0.)),
             ("transcribe", |s| s.page = Page::Transcribe),
-            ("history", |s| s.page = Page::History),
+            ("history", |s| {
+                s.page = Page::History;
+                s.transcripts.seed_preview();
+            }),
+            ("history-empty", |s| s.page = Page::History),
+            ("history-es", |s| {
+                s.page = Page::History;
+                s.settings.interface_language = i18n::SPANISH.into();
+                s.lang = Lang::Spanish;
+                s.transcripts.seed_preview();
+            }),
             #[cfg(debug_assertions)]
             ("update", |s| {
                 s.page = Page::History;
@@ -289,12 +427,14 @@ pub fn run(eloq_dir: PathBuf) -> anyhow::Result<()> {
         })
         .on_quit(|s, _| {
             if let Some(core) = &s.core {
-                s.transcripts.commit_delete();
+                let lang = s.lang;
+                s.transcripts.commit_delete(lang);
                 core.shutdown()
             }
         });
     let hud = overlay::attach(&mut shell);
     let handle = shell.handle();
+    let init_handle = handle.clone();
     let Some(core) = app::start(eloq_dir, move |event| match event {
         Event::Show => {
             handle.open();
@@ -316,14 +456,15 @@ pub fn run(eloq_dir: PathBuf) -> anyhow::Result<()> {
             let ui = handle.clone();
             std::thread::spawn(move || {
                 let mics = crate::audio::list_microphones();
-                ui.update(move |s, _| {
-                    s.microphones.truncate(1);
-                    s.microphones.extend(mics);
-                });
+                ui.update(move |s, _| s.microphones = mics);
             });
         }
         Event::Quit => handle.quit(),
-        Event::Pipeline { stage, message } => overlay::pipeline(&hud, stage, message),
+        Event::Pipeline {
+            stage,
+            message,
+            language,
+        } => overlay::pipeline(&hud, stage, message, language),
         Event::Level(level) => hud.update(move |s, _| s.level(level)),
         other => handle.update(move |s, _| s.event(other)),
     })?
@@ -334,8 +475,10 @@ pub fn run(eloq_dir: PathBuf) -> anyhow::Result<()> {
         .init(move || {
             let mut s = Desktop::new();
             s.settings = core.settings();
+            s.lang = Lang::resolve(&s.settings.interface_language);
             s.status = Some(core.status());
             s.core = Some(core);
+            s.handle = Some(init_handle);
             if !s.settings.onboarding_completed {
                 s.start_onboarding();
             }
@@ -356,6 +499,10 @@ fn hint(t: &Theme, label: impl Into<String>) -> El {
 
 fn view(s: &Desktop, cx: &mut Cx<Desktop>) -> El {
     let t = &s.themes[cx.system_dark() as usize];
+    #[cfg(debug_assertions)]
+    if let Some(at) = s.hud_preview {
+        return overlay::preview(at);
+    }
     if s.onboarding.is_some() {
         return onboarding::view(s, t);
     }
@@ -368,37 +515,43 @@ fn view(s: &Desktop, cx: &mut Cx<Desktop>) -> El {
         .into_iter()
         .map(|(page, name, icon)| {
             let current = page == s.page;
-            SidebarItem::new(format!("nav-{name}"), name)
-                .lead(glyph(
-                    icon,
-                    17.,
-                    if current {
-                        t.c.accent.fg
-                    } else {
-                        t.ink_muted()
-                    },
-                ))
-                .selected(current)
-                .on_press(move |s: &mut Desktop| s.navigate(page))
+            SidebarItem::new(
+                format!("nav-{}", page.id()),
+                i18n::t(s.lang, name),
+            )
+            .lead(glyph(
+                icon,
+                17.,
+                if current {
+                    t.c.accent.fg
+                } else {
+                    t.ink_muted()
+                },
+            ))
+            .selected(current)
+            .on_press(move |s: &mut Desktop| s.navigate(page))
         })
         .collect();
     let sidebar = Sidebar::new("navigation")
         .width(190.)
         .header(brand)
         .group(None, items)
-        .footer(updates::footer(t, s.update.as_ref()))
+        .footer(updates::footer(t, s.update.as_ref(), s.lang))
         .build(t)
         .fill(t.c.page.bg);
     let mut layer = vec![];
     let content = match s.page {
         Page::General => preferences::general(s, t, &mut layer),
         Page::Transcribe => transcripts::transcribe(s, t),
-        Page::History => transcripts::history(s, t),
+        Page::History => transcripts::history(s, t, cx),
         Page::Cleanup => preferences::cleanup(s, t),
         Page::Dictionary => dictionary::view(s, t),
         Page::Engine => preferences::engine(s, t),
     };
-    let title = PAGES.iter().find(|(page, _, _)| *page == s.page).unwrap().1;
+    let title = i18n::t(
+        s.lang,
+        PAGES.iter().find(|(page, _, _)| *page == s.page).unwrap().1,
+    );
     let mut header = row()
         .w_full()
         .h(54.)
@@ -430,18 +583,20 @@ fn view(s: &Desktop, cx: &mut Cx<Desktop>) -> El {
             ),
         );
     }
-    panel = panel.child(
-        col()
-            .key(format!("scroll-{title}"))
-            .grow(1.)
-            .min_h(0.)
-            .w_full()
-            .scroll(ScrollSpec {
-                stick_bottom: false,
-            })
-            .padding(22.)
-            .child(content),
-    );
+    let mut area = col()
+        .key(format!("scroll-{}", s.page.id()))
+        .grow(1.)
+        .min_h(0.)
+        .w_full()
+        .padding(22.)
+        .child(content);
+    // History fills the page with its own two scrollable panels.
+    if s.page != Page::History {
+        area = area.scroll(ScrollSpec {
+            stick_bottom: false,
+        });
+    }
+    panel = panel.child(area);
     let body = row()
         .w_full()
         .h_full()
@@ -454,9 +609,11 @@ fn view(s: &Desktop, cx: &mut Cx<Desktop>) -> El {
         .on_drop_files(|s: &mut Desktop, files, _| {
             if let Some(path) = files.first() {
                 s.navigate(Page::Transcribe);
-                s.transcripts.select(path.clone());
+                let lang = s.lang;
+                s.transcripts.select(path.clone(), lang);
             }
         });
     preferences::delete_confirmation(s, t, &mut layer);
+    speech::model_picker(s, t, &mut layer);
     overlay_root(body, layer)
 }

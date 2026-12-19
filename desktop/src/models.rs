@@ -189,6 +189,308 @@ impl SpeechModel {
     }
 }
 
+/// Languages Parakeet TDT 0.6B v3 recognizes. Its runtime takes no language
+/// hint, so it detects the language itself.
+const PARAKEET_LANGUAGES: &[&str] = &[
+    "bg", "hr", "cs", "da", "nl", "en", "et", "fi", "fr", "de", "el", "hu", "it", "lv", "lt",
+    "mt", "pl", "pt", "ro", "ru", "sk", "sl", "es", "sv", "uk",
+];
+
+/// Languages Cohere Transcribe 2 recognizes. The runtime reports the same
+/// list as language hints.
+const COHERE_LANGUAGES: &[&str] = &[
+    "en", "fr", "de", "it", "es", "pt", "el", "nl", "pl", "zh", "ja", "ko", "vi", "ar",
+];
+
+/// What a catalog entry says about language coverage.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Coverage {
+    /// The model recognizes exactly these languages.
+    Exact(&'static [&'static str]),
+    /// The model is multilingual, but no local contract or document
+    /// verifies its exact languages.
+    Unknown,
+}
+
+/// How well a model fits the chosen speech language.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum LanguageFit {
+    /// The loaded model lists this language as an explicit hint.
+    HintExact,
+    /// The model takes a language hint and is known to cover the language.
+    Hint,
+    /// The model recognizes the language but detects it itself.
+    Recognize,
+    /// The model may support the language, but no local source verifies it.
+    Unknown,
+    /// The model does not recognize this language.
+    Unsupported,
+    /// Auto with a model that handles language detection.
+    Auto,
+    /// Auto with an English-only model.
+    AutoEnglishOnly,
+}
+
+impl LanguageFit {
+    fn rank(self) -> u8 {
+        match self {
+            Self::HintExact => 6,
+            Self::Hint => 5,
+            Self::Recognize => 4,
+            Self::Unknown | Self::Auto => 3,
+            Self::AutoEnglishOnly => 1,
+            Self::Unsupported => 0,
+        }
+    }
+
+    /// Whether the model can handle the language at all. Unknown stays in the
+    /// picker because the model may still recognize the language.
+    pub fn supports(self) -> bool {
+        self != Self::Unsupported
+    }
+
+    /// Whether the evidence is strong enough to recommend the model. An
+    /// unknown model stays listed but never wins on a guess.
+    fn verified(self) -> bool {
+        matches!(
+            self,
+            Self::HintExact | Self::Hint | Self::Recognize | Self::Auto | Self::AutoEnglishOnly
+        )
+    }
+}
+
+/// A model in the picker with its fit and whether it is the best fit.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct SpeechChoice {
+    pub model: SpeechModel,
+    pub fit: LanguageFit,
+    pub recommended: bool,
+}
+
+impl SpeechModel {
+    /// Whether the model accepts an explicit language hint.
+    pub fn language_hint(self) -> bool {
+        self.uses_native()
+    }
+
+    fn coverage(self) -> Coverage {
+        match self {
+            Self::Parakeet => Coverage::Exact(PARAKEET_LANGUAGES),
+            Self::Cohere2 | Self::Cohere2Nano => Coverage::Exact(COHERE_LANGUAGES),
+            Self::Canary | Self::Moonshine => Coverage::Exact(&["en"]),
+            // Whisper and Qwen are multilingual, but the local contract does
+            // not list their languages. The loaded runtime list is used for
+            // the current model only.
+            Self::WhisperTurbo
+            | Self::WhisperTiny
+            | Self::WhisperBase
+            | Self::WhisperSmall
+            | Self::WhisperMedium
+            | Self::WhisperLarge
+            | Self::QwenSmall
+            | Self::QwenLarge => Coverage::Unknown,
+        }
+    }
+
+    /// How this model fits `code`. `hint_languages` is the loaded runtime's
+    /// exact list, so it only applies to `current`.
+    pub fn language_fit(self, code: &str, current: Self, hint_languages: &[String]) -> LanguageFit {
+        let coverage = self.coverage();
+        if crate::language::is_auto(code) {
+            return match coverage {
+                Coverage::Exact(["en"]) => LanguageFit::AutoEnglishOnly,
+                _ => LanguageFit::Auto,
+            };
+        }
+        if self == current && hint_languages.iter().any(|language| language == code) {
+            return LanguageFit::HintExact;
+        }
+        match coverage {
+            Coverage::Exact(languages) if languages.contains(&code) => {
+                if self.language_hint() { LanguageFit::Hint } else { LanguageFit::Recognize }
+            }
+            Coverage::Exact(_) => LanguageFit::Unsupported,
+            // A missing hint is not proof that the model cannot recognize the
+            // language, so do not turn it into Unsupported.
+            Coverage::Unknown => LanguageFit::Unknown,
+        }
+    }
+}
+
+/// The models for the picker, best fit first. Unsupported models are left
+/// out unless they are the current one, so the current choice stays visible.
+pub fn speech_choices(
+    language: &str,
+    hint_languages: &[String],
+    current: SpeechModel,
+    installed: impl Fn(SpeechModel) -> bool,
+) -> Vec<SpeechChoice> {
+    let order = |model: SpeechModel| SpeechModel::ALL.iter().position(|m| *m == model).unwrap_or(0);
+    let default = SpeechModel::default();
+    let mut choices: Vec<(SpeechModel, LanguageFit)> = SpeechModel::ALL
+        .into_iter()
+        .filter_map(|model| {
+            let fit = model.language_fit(language, current, hint_languages);
+            (fit.supports() || model == current).then_some((model, fit))
+        })
+        .collect();
+    // Strongest evidence first. On equal evidence, prefer a model that is
+    // already installed (no download), then the saved model (keeps an equal
+    // choice stable), then the default, then catalog order.
+    choices.sort_by_key(|(model, fit)| {
+        (
+            std::cmp::Reverse(fit.rank()),
+            std::cmp::Reverse(installed(*model)),
+            std::cmp::Reverse(*model == current),
+            std::cmp::Reverse(*model == default),
+            order(*model),
+        )
+    });
+    let best = choices
+        .iter()
+        .find(|(_, fit)| fit.verified())
+        .map(|(model, _)| *model);
+    choices
+        .into_iter()
+        .map(|(model, fit)| SpeechChoice { model, fit, recommended: Some(model) == best })
+        .collect()
+}
+
+/// A short download size for model cards and rows.
+pub fn size_label(bytes: u64) -> String {
+    if bytes >= 1_000_000_000 {
+        format!("{:.1} GB", bytes as f32 / 1e9)
+    } else {
+        format!("{} MB", bytes / 1_000_000)
+    }
+}
+
+#[test]
+fn language_fit_separates_hint_support_from_recognition() {
+    let no_hints: &[String] = &[];
+    let auto = crate::language::AUTO;
+    // Parakeet recognizes Spanish but takes no hint; it misses Japanese.
+    assert_eq!(SpeechModel::Parakeet.language_fit("es", SpeechModel::Parakeet, no_hints), LanguageFit::Recognize);
+    assert_eq!(SpeechModel::Parakeet.language_fit("ja", SpeechModel::Parakeet, no_hints), LanguageFit::Unsupported);
+    // Cohere covers the 14 languages from its runtime list.
+    assert_eq!(SpeechModel::Cohere2.language_fit("es", SpeechModel::Cohere2, no_hints), LanguageFit::Hint);
+    assert_eq!(SpeechModel::Cohere2.language_fit("uk", SpeechModel::Cohere2, no_hints), LanguageFit::Unsupported);
+    // Whisper and Qwen are multilingual, but their coverage is not verified.
+    assert_eq!(SpeechModel::WhisperTiny.language_fit("es", SpeechModel::WhisperTiny, no_hints), LanguageFit::Unknown);
+    assert_eq!(SpeechModel::QwenSmall.language_fit("uk", SpeechModel::QwenSmall, no_hints), LanguageFit::Unknown);
+    // English-only models cover English and nothing else.
+    assert_eq!(SpeechModel::Canary.language_fit("en", SpeechModel::Canary, no_hints), LanguageFit::Hint);
+    assert_eq!(SpeechModel::Canary.language_fit("es", SpeechModel::Canary, no_hints), LanguageFit::Unsupported);
+    // Auto does not send a hint, so English-only models rank last.
+    assert_eq!(SpeechModel::Parakeet.language_fit(auto, SpeechModel::Parakeet, no_hints), LanguageFit::Auto);
+    assert_eq!(SpeechModel::Canary.language_fit(auto, SpeechModel::Canary, no_hints), LanguageFit::AutoEnglishOnly);
+}
+
+#[test]
+fn a_loaded_hint_list_only_changes_its_own_model() {
+    let hints = vec!["es".to_string()];
+    assert_eq!(SpeechModel::Cohere2.language_fit("es", SpeechModel::Cohere2, &hints), LanguageFit::HintExact);
+    assert_eq!(SpeechModel::WhisperTiny.language_fit("es", SpeechModel::Cohere2, &hints), LanguageFit::Unknown);
+    assert_eq!(SpeechModel::Parakeet.language_fit("es", SpeechModel::Cohere2, &hints), LanguageFit::Recognize);
+    // A language outside the loaded list keeps its catalog answer. For an
+    // unknown model that is Unknown, not Unsupported.
+    assert_eq!(SpeechModel::WhisperTiny.language_fit("uk", SpeechModel::WhisperTiny, &hints), LanguageFit::Unknown);
+}
+
+#[test]
+fn catalog_coverage_excludes_known_unsupported_models() {
+    let none = |_: SpeechModel| false;
+    // Spanish is one of Cohere's 14 languages.
+    let choices = speech_choices("es", &[], SpeechModel::WhisperTiny, none);
+    let cohere = choices.iter().find(|choice| choice.model == SpeechModel::Cohere2Nano).unwrap();
+    assert_eq!(cohere.fit, LanguageFit::Hint);
+    assert_eq!(choices[0].model, SpeechModel::Cohere2Nano);
+    assert!(choices[0].recommended);
+
+    // Ukrainian and Bulgarian are not, so Cohere is left out.
+    for code in ["uk", "bg"] {
+        for current in [SpeechModel::WhisperTiny, SpeechModel::Cohere2Nano] {
+            let choices = speech_choices(code, &[], current, none);
+            let cohere: Vec<_> = choices
+                .iter()
+                .filter(|choice| matches!(choice.model, SpeechModel::Cohere2 | SpeechModel::Cohere2Nano))
+                .collect();
+            if current == SpeechModel::Cohere2Nano {
+                // The current model stays visible with an honest label.
+                assert_eq!(cohere.len(), 1, "{code}");
+                assert_eq!(cohere[0].fit, LanguageFit::Unsupported, "{code}");
+                assert!(!cohere[0].recommended, "{code}");
+            } else {
+                assert!(cohere.is_empty(), "{code}");
+            }
+        }
+    }
+
+    // Japanese is outside Parakeet's 25 languages.
+    let choices = speech_choices("ja", &[], SpeechModel::Cohere2Nano, none);
+    assert!(!choices.iter().any(|choice| choice.model == SpeechModel::Parakeet));
+    let choices = speech_choices("ja", &[], SpeechModel::Parakeet, none);
+    let current = choices.iter().find(|choice| choice.model == SpeechModel::Parakeet).unwrap();
+    assert_eq!(current.fit, LanguageFit::Unsupported);
+}
+
+#[test]
+fn unknown_coverage_is_not_recommended_over_known_support() {
+    let none = |_: SpeechModel| false;
+    // Thai has no known catalog support. Unknown models stay listed, but
+    // none is presented as the best fit.
+    let choices = speech_choices("th", &[], SpeechModel::WhisperTiny, none);
+    assert!(!choices.is_empty());
+    assert!(choices.iter().all(|choice| choice.fit == LanguageFit::Unknown));
+    assert!(!choices.iter().any(|choice| choice.recommended));
+
+    // An installed or current unknown model does not beat known support.
+    let installed = |model: SpeechModel| model == SpeechModel::WhisperTiny;
+    let choices = speech_choices("es", &[], SpeechModel::WhisperTiny, installed);
+    assert_eq!(choices[0].model, SpeechModel::Cohere2Nano);
+    assert!(choices[0].recommended);
+}
+
+#[test]
+fn choices_filter_unsupported_models_and_rank_the_best_fit() {
+    let none = |_: SpeechModel| false;
+    let choices = speech_choices("es", &[], SpeechModel::Cohere2Nano, none);
+    assert_eq!(choices[0].model, SpeechModel::Cohere2Nano);
+    assert!(choices[0].recommended);
+    assert!(!choices.iter().any(|choice| choice.model == SpeechModel::Canary));
+    assert_eq!(choices.iter().filter(|choice| choice.recommended).count(), 1);
+
+    // The current model stays visible even when it does not fit.
+    let choices = speech_choices("ja", &[], SpeechModel::Canary, none);
+    let current = choices.iter().find(|choice| choice.model == SpeechModel::Canary).unwrap();
+    assert_eq!(current.fit, LanguageFit::Unsupported);
+    assert!(!current.recommended);
+    assert!(choices[0].fit.supports());
+
+    // Installed models win ties among equally supported models.
+    let installed = |model: SpeechModel| model == SpeechModel::WhisperTiny;
+    let choices = speech_choices("th", &[], SpeechModel::Canary, installed);
+    assert_eq!(choices[0].model, SpeechModel::WhisperTiny);
+
+    // An exact hint from the loaded model makes it the recommendation.
+    let hints = vec!["es".to_string()];
+    let choices = speech_choices("es", &hints, SpeechModel::Cohere2Nano, none);
+    assert_eq!(choices[0].model, SpeechModel::Cohere2Nano);
+    assert!(choices[0].recommended);
+
+    // Auto keeps the current model when every broad model is equal.
+    let choices = speech_choices(crate::language::AUTO, &[], SpeechModel::Cohere2Nano, none);
+    assert_eq!(choices[0].model, SpeechModel::Cohere2Nano);
+    assert_eq!(choices.last().unwrap().fit, LanguageFit::AutoEnglishOnly);
+}
+
+#[test]
+fn sizes_are_short_and_stable() {
+    assert_eq!(size_label(45_981_088), "45 MB");
+    assert_eq!(size_label(527_797_280), "527 MB");
+    assert_eq!(size_label(2_352_361_856), "2.4 GB");
+}
+
 #[test]
 fn speech_selection_preserves_old_settings_and_round_trips_every_model() {
     let settings: settings::Settings =

@@ -2,6 +2,7 @@ mod vocabulary;
 
 use super::{Desktop, hint, section};
 use crate::{
+    i18n::{self, Text},
     settings::Replacement,
     ui::{base::ButtonVariant, button::Button, icons, input::Input, textarea::Textarea},
 };
@@ -57,42 +58,38 @@ fn merge_terms(existing: &mut Vec<String>, terms: impl IntoIterator<Item = Strin
     imported
 }
 
-fn import_notice(imported: Imported) -> String {
-    if imported.added == 0 {
-        return if imported.duplicates == 0 {
-            "The file has no vocabulary terms.".into()
-        } else {
-            format!("No new terms. Skipped {} duplicates.", imported.duplicates)
-        };
-    }
-    let noun = if imported.added == 1 { "term" } else { "terms" };
-    let mut message = format!("Added {} vocabulary {noun}", imported.added);
-    if imported.duplicates > 0 {
-        message.push_str(&format!(" and skipped {} duplicates", imported.duplicates));
-    }
-    message.push('.');
-    message
-}
-
 pub(super) fn import_file(s: &mut Desktop) {
+    let lang = s.lang;
     let Some(path) = rfd::FileDialog::new()
-        .set_title("Import vocabulary")
-        .add_filter("Vocabulary", &["txt", "csv", "json"])
+        .set_title(i18n::t(lang, Text::ImportVocabulary))
+        .add_filter(i18n::t(lang, Text::VocabularyFilter), &["txt", "csv", "json"])
         .pick_file()
     else {
         return;
     };
     let text = match std::fs::read_to_string(&path) {
         Ok(text) => text,
-        Err(error) => return s.notice(format!("Could not read this file: {error}")),
+        Err(error) => {
+            return s.notice(i18n::with_detail(
+                lang,
+                Text::CouldNotReadFile,
+                &error.to_string(),
+            ));
+        }
     };
     let terms = match vocabulary::parse(&path, &text) {
         Ok(terms) => terms,
-        Err(error) => return s.notice(format!("Could not import the vocabulary file. {error}")),
+        Err(error) => {
+            return s.notice(i18n::with_detail(
+                lang,
+                Text::CouldNotImportVocabulary,
+                &error,
+            ));
+        }
     };
     let imported = merge_terms(&mut s.settings.vocabulary, terms);
     let added = imported.added;
-    s.notice(import_notice(imported));
+    s.notice(i18n::import_notice(lang, added, imported.duplicates));
     if added > 0 {
         s.save();
     }
@@ -107,7 +104,7 @@ fn submit_term(s: &mut Desktop) {
 fn save_replacement(s: &mut Desktop) {
     let from = s.dictionary.from.text.trim().to_owned();
     if from.is_empty() {
-        s.notice("Enter the words to replace.");
+        s.notice(i18n::t(s.lang, Text::EnterWordsToReplace));
         return;
     }
     let replacement = Replacement {
@@ -130,6 +127,7 @@ fn save_replacement(s: &mut Desktop) {
 }
 
 pub(super) fn view(s: &Desktop, t: &Theme) -> El {
+    let lang = s.lang;
     let mut page = col()
         .w_full()
         .gap(12.0)
@@ -137,14 +135,14 @@ pub(super) fn view(s: &Desktop, t: &Theme) -> El {
             row()
                 .w_full()
                 .center_y()
-                .child(section(t, "Vocabulary"))
+                .child(section(t, i18n::t(lang, Text::VocabularyFilter)))
                 .child(rune::spacer())
                 .child(
                     row()
                         .gap(8.)
                         .center_y()
                         .child(
-                            Button::new("import-vocabulary-file", "Import file")
+                            Button::new("import-vocabulary-file", i18n::t(lang, Text::ImportFile))
                                 .variant(ButtonVariant::Secondary)
                                 .size(rune_ui_style::Size::Sm)
                                 .on_press(import_file)
@@ -153,11 +151,14 @@ pub(super) fn view(s: &Desktop, t: &Theme) -> El {
                         .child(
                             Button::new(
                                 "find-terms",
-                                if s.dictionary.importing {
-                                    "Close import"
-                                } else {
-                                    "Find terms in text"
-                                },
+                                i18n::t(
+                                    lang,
+                                    if s.dictionary.importing {
+                                        Text::CloseImport
+                                    } else {
+                                        Text::FindTermsInText
+                                    },
+                                ),
                             )
                             .variant(ButtonVariant::Secondary)
                             .size(rune_ui_style::Size::Sm)
@@ -171,10 +172,7 @@ pub(super) fn view(s: &Desktop, t: &Theme) -> El {
                         ),
                 ),
         )
-        .child(hint(
-            t,
-            "Add names and terms you want Murmur to spell exactly.",
-        ))
+        .child(hint(t, i18n::t(lang, Text::VocabularyHint)))
         .child(
             row()
                 .w_full()
@@ -184,15 +182,15 @@ pub(super) fn view(s: &Desktop, t: &Theme) -> El {
                     Input::new("vocabulary-term", &s.dictionary.term, |s: &mut Desktop| {
                         &mut s.dictionary.term
                     })
-                    .name("Vocabulary term")
-                    .placeholder("Add a word or phrase")
+                    .name(i18n::t(lang, Text::VocabularyFilter))
+                    .placeholder(i18n::t(lang, Text::AddWordPlaceholder))
                     .on_submit(submit_term)
                     .build(t)
                     .grow(1.0)
                     .shrink(),
                 )
                 .child(
-                    Button::new("add-vocabulary", "Add")
+                    Button::new("add-vocabulary", i18n::t(lang, Text::Add))
                         .disabled(s.dictionary.term.text.trim().is_empty())
                         .on_press(submit_term)
                         .build(t),
@@ -215,10 +213,10 @@ pub(super) fn view(s: &Desktop, t: &Theme) -> El {
                         .truncate(),
                 )
                 .child(
-                    Button::new(format!("remove-term-{index}"), "Remove")
+                    Button::new(format!("remove-term-{index}"), i18n::t(lang, Text::Remove))
                         .icon_only(&icons::CLOSE)
                         .size(rune_ui_style::Size::Sm)
-                        .name(format!("Remove {term}"))
+                        .name(i18n::remove_term(lang, term))
                         .variant(ButtonVariant::Ghost)
                         .on_press(move |s: &mut Desktop| {
                             s.settings.vocabulary.remove(index);
@@ -239,24 +237,27 @@ pub(super) fn view(s: &Desktop, t: &Theme) -> El {
                     &s.dictionary.source,
                     |s: &mut Desktop| &mut s.dictionary.source,
                 )
-                .name("Text to find vocabulary terms")
-                .placeholder("Paste text that contains names or technical terms")
+                .name(i18n::t(lang, Text::FindTermsInText))
+                .placeholder(i18n::t(lang, Text::PasteTermsPlaceholder))
                 .rows(4, 8)
                 .build(t),
             )
             .child(
-                Button::new("import-text-file", "Open text file")
+                Button::new("import-text-file", i18n::t(lang, Text::OpenTextFile))
                     .variant(ButtonVariant::Secondary)
                     .on_press(|s: &mut Desktop| {
+                        let lang = s.lang;
                         if let Some(path) = rfd::FileDialog::new()
-                            .add_filter("Text", &["txt", "md", "srt", "vtt"])
+                            .add_filter(i18n::t(lang, Text::TextFilter), &["txt", "md", "srt", "vtt"])
                             .pick_file()
                         {
                             match std::fs::read_to_string(path) {
                                 Ok(text) => s.dictionary.source = TextEdit::new(text),
-                                Err(error) => {
-                                    s.notice(format!("Could not read this file: {error}"))
-                                }
+                                Err(error) => s.notice(i18n::with_detail(
+                                    lang,
+                                    Text::CouldNotReadFile,
+                                    &error.to_string(),
+                                )),
                             }
                         }
                     })
@@ -264,24 +265,24 @@ pub(super) fn view(s: &Desktop, t: &Theme) -> El {
             );
         let suggestions = find_terms(&s.dictionary.source.text, &s.settings.vocabulary);
         if suggestions.is_empty() && !s.dictionary.source.text.is_empty() {
-            page = page.child(hint(t, "No new terms found."));
+            page = page.child(hint(t, i18n::t(lang, Text::NoNewTerms)));
         }
         for (index, term) in suggestions.into_iter().enumerate() {
             page = page.child(
-                Button::new(format!("suggest-term-{index}"), format!("Add {term}"))
-                    .variant(ButtonVariant::Secondary)
-                    .on_press(move |s: &mut Desktop| add_term(s, term.clone()))
-                    .build(t),
+                Button::new(
+                    format!("suggest-term-{index}"),
+                    i18n::add_term(lang, &term),
+                )
+                .variant(ButtonVariant::Secondary)
+                .on_press(move |s: &mut Desktop| add_term(s, term.clone()))
+                .build(t),
             );
         }
     }
     page = page
         .child(rune::el().w_full().h(1.).my(10.).fill(t.c.line))
-        .child(section(t, "Replacements"))
-        .child(hint(
-            t,
-            "Replace spoken words with the text you want to write.",
-        ));
+        .child(section(t, i18n::t(lang, Text::Replacements)))
+        .child(hint(t, i18n::t(lang, Text::ReplacementsHint)));
     for (index, replacement) in s.settings.replacements.iter().enumerate() {
         page = page.child(
             col()
@@ -295,7 +296,7 @@ pub(super) fn view(s: &Desktop, t: &Theme) -> El {
                 .child(hint(
                     t,
                     if replacement.to.is_empty() {
-                        "Remove these words".into()
+                        i18n::t(lang, Text::RemoveTheseWords).into()
                     } else {
                         replacement.to.clone()
                     },
@@ -304,8 +305,8 @@ pub(super) fn view(s: &Desktop, t: &Theme) -> El {
                     row()
                         .gap(8.0)
                         .child(
-                            Button::new(format!("edit-replacement-{index}"), "Edit")
-                                .name(format!("Edit replacement {}", index + 1))
+                            Button::new(format!("edit-replacement-{index}"), i18n::t(lang, Text::Edit))
+                                .name(i18n::edit_replacement(lang, index + 1))
                                 .variant(ButtonVariant::Secondary)
                                 .on_press(move |s: &mut Desktop| {
                                     let item = &s.settings.replacements[index];
@@ -316,8 +317,8 @@ pub(super) fn view(s: &Desktop, t: &Theme) -> El {
                                 .build(t),
                         )
                         .child(
-                            Button::new(format!("remove-replacement-{index}"), "Remove")
-                                .name(format!("Remove replacement {}", index + 1))
+                            Button::new(format!("remove-replacement-{index}"), i18n::t(lang, Text::Remove))
+                                .name(i18n::remove_replacement(lang, index + 1))
                                 .variant(ButtonVariant::Ghost)
                                 .on_press(move |s: &mut Desktop| {
                                     s.settings.replacements.remove(index);
@@ -338,22 +339,22 @@ pub(super) fn view(s: &Desktop, t: &Theme) -> El {
         );
     }
     page = page
-        .child(hint(t, "When I say"))
+        .child(hint(t, i18n::t(lang, Text::WhenISay)))
         .child(
             Input::new("replacement-from", &s.dictionary.from, |s: &mut Desktop| {
                 &mut s.dictionary.from
             })
-            .name("When I say")
-            .placeholder("Words to replace")
+            .name(i18n::t(lang, Text::WhenISay))
+            .placeholder(i18n::t(lang, Text::WordsToReplace))
             .build(t),
         )
-        .child(hint(t, "Write"))
+        .child(hint(t, i18n::t(lang, Text::Write)))
         .child(
             Textarea::new("replacement-to", &s.dictionary.to, |s: &mut Desktop| {
                 &mut s.dictionary.to
             })
-            .name("Write")
-            .placeholder("Write this instead")
+            .name(i18n::t(lang, Text::Write))
+            .placeholder(i18n::t(lang, Text::WriteThisInstead))
             .rows(2, 6)
             .build(t),
         )
@@ -361,11 +362,14 @@ pub(super) fn view(s: &Desktop, t: &Theme) -> El {
             row().w_full().child(
                 Button::new(
                     "save-replacement",
-                    if s.dictionary.editing.is_some() {
-                        "Save replacement"
-                    } else {
-                        "Add replacement"
-                    },
+                    i18n::t(
+                        lang,
+                        if s.dictionary.editing.is_some() {
+                            Text::SaveReplacement
+                        } else {
+                            Text::AddReplacement
+                        },
+                    ),
                 )
                 .disabled(s.dictionary.from.text.trim().is_empty())
                 .on_press(save_replacement)
@@ -374,7 +378,7 @@ pub(super) fn view(s: &Desktop, t: &Theme) -> El {
         );
     if s.dictionary.editing.is_some() {
         page = page.child(
-            Button::new("cancel-replacement", "Cancel edit")
+            Button::new("cancel-replacement", i18n::t(lang, Text::CancelEdit))
                 .variant(ButtonVariant::Ghost)
                 .on_press(|s: &mut Desktop| {
                     s.dictionary.editing = None;
@@ -447,7 +451,7 @@ fn find_terms(text: &str, known: &[String]) -> Vec<String> {
 
 #[cfg(test)]
 mod tests {
-    use super::{Imported, find_terms, import_notice, merge_terms};
+    use super::{Imported, find_terms, merge_terms};
 
     #[test]
     fn merge_keeps_existing_terms_and_dedupes_case_insensitively() {
@@ -480,35 +484,6 @@ mod tests {
                 added: 1,
                 duplicates: 2
             }
-        );
-    }
-
-    #[test]
-    fn import_notice_reports_counts_and_empty_files() {
-        assert_eq!(
-            import_notice(Imported {
-                added: 1,
-                duplicates: 0
-            }),
-            "Added 1 vocabulary term."
-        );
-        assert_eq!(
-            import_notice(Imported {
-                added: 2,
-                duplicates: 3
-            }),
-            "Added 2 vocabulary terms and skipped 3 duplicates."
-        );
-        assert_eq!(
-            import_notice(Imported {
-                added: 0,
-                duplicates: 2
-            }),
-            "No new terms. Skipped 2 duplicates."
-        );
-        assert_eq!(
-            import_notice(Imported::default()),
-            "The file has no vocabulary terms."
         );
     }
 

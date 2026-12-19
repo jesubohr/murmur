@@ -60,10 +60,19 @@ impl Stt {
         }
     }
 
-    pub fn transcribe(&mut self, samples: &[f32], on_progress: impl FnMut(f32) -> Result<()>) -> Result<String> {
+    pub fn transcribe(&mut self, samples: &[f32], language: Option<&str>, on_progress: impl FnMut(f32) -> Result<()>) -> Result<String> {
         match &mut self.backend {
+            // The Parakeet path has no language hint in its runtime, so Auto behavior stays.
             Backend::Parakeet(model) => model.transcribe(samples, on_progress),
-            Backend::Native(model) => model.transcribe(samples, on_progress),
+            Backend::Native(model) => model.transcribe(samples, language, on_progress),
+        }
+    }
+
+    /// Codes the loaded model accepts as a language hint. Empty means it has none.
+    pub fn supported_languages(&self) -> &[String] {
+        match &self.backend {
+            Backend::Parakeet(_) => &[],
+            Backend::Native(model) => model.supported_languages(),
         }
     }
 }

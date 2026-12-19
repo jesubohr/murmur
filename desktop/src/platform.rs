@@ -1,4 +1,5 @@
 //! Windows services stay on one thread because tray icons and hotkeys own message windows.
+use crate::i18n::{self, Lang, Text};
 use anyhow::{Result, anyhow};
 use global_hotkey::{GlobalHotKeyEvent, GlobalHotKeyManager, HotKeyState, hotkey::HotKey};
 use std::{
@@ -54,6 +55,7 @@ enum Command {
     Capture(bool, Sender<Result<()>>),
     Escape(bool),
     Cleanup(bool),
+    Language(Lang),
     Stop,
 }
 
@@ -90,6 +92,9 @@ impl Platform {
     pub fn cleanup(&self, active: bool) {
         let _ = self.send(Command::Cleanup(active));
     }
+    pub fn language(&self, lang: Lang) {
+        let _ = self.send(Command::Language(lang));
+    }
 }
 impl Drop for Platform {
     fn drop(&mut self) {
@@ -123,6 +128,7 @@ const WAKE: u32 = WM_APP + 3;
 pub fn start(
     hotkey: &str,
     cleanup: bool,
+    language: Lang,
     events: impl Fn(Event) + Send + Sync + 'static,
 ) -> Result<Option<Platform>> {
     let (commands, inbox) = mpsc::channel();
@@ -199,19 +205,32 @@ pub fn start(
                         Err(error) => (
                             Some(key),
                             false,
-                            Some(format!("Could not register {hotkey}: {error}")),
+                            Some(i18n::could_not_register_hotkey(
+                                language,
+                                &hotkey,
+                                &error.to_string(),
+                            )),
                         ),
                     },
                     Err(error) => (
                         None,
                         false,
-                        Some(format!("Invalid hotkey {hotkey}: {error}")),
+                        Some(i18n::invalid_hotkey(
+                            language,
+                            &hotkey,
+                            &error.to_string(),
+                        )),
                     ),
                 };
                 let menu = Menu::new();
-                let show = MenuItem::new("Settings", true, None);
-                let cleanup_item = CheckMenuItem::new("Clean up text", true, cleanup, None);
-                let quit_item = MenuItem::new("Quit", true, None);
+                let show = MenuItem::new(i18n::t(language, Text::TraySettings), true, None);
+                let cleanup_item = CheckMenuItem::new(
+                    i18n::t(language, Text::TrayCleanup),
+                    true,
+                    cleanup,
+                    None,
+                );
+                let quit_item = MenuItem::new(i18n::t(language, Text::TrayQuit), true, None);
                 menu.append_items(&[&show, &cleanup_item, &quit_item])?;
                 let image =
                     image::load_from_memory(include_bytes!("../icons/32x32.png"))?.into_rgba8();
@@ -259,6 +278,7 @@ pub fn start(
                 cleanup_item,
                 quit_item,
             ) = resources;
+            let mut language = language;
             let thread_id = unsafe { GetCurrentThreadId() };
             let (hotkey_events, hotkey_inbox) = mpsc::channel();
             GlobalHotKeyEvent::set_event_handler(Some(move |event| {
@@ -351,6 +371,12 @@ pub fn start(
                         }
                     }
                     Ok(Command::Cleanup(active)) => cleanup_item.set_checked(active),
+                    Ok(Command::Language(next)) => {
+                        language = next;
+                        show.set_text(i18n::t(next, Text::TraySettings));
+                        cleanup_item.set_text(i18n::t(next, Text::TrayCleanup));
+                        quit_item.set_text(i18n::t(next, Text::TrayQuit));
+                    }
                     Ok(Command::Escape(active)) => {
                         if active != escape_active {
                             if active {
@@ -377,8 +403,9 @@ pub fn start(
                                 }
                                 hotkey_registered = false;
                             } else {
-                                let key =
-                                    hotkey.ok_or_else(|| anyhow!("Choose a valid shortcut"))?;
+                                let key = hotkey.ok_or_else(|| {
+                                    anyhow!(i18n::t(language, Text::ChooseValidShortcut))
+                                })?;
                                 manager.register(key)?;
                                 hotkey_registered = true;
                             }

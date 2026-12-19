@@ -1,0 +1,16 @@
+{
+  "events": [
+    { "t": 0.1, "type": "tap", "key": "history-row-preview-2" },
+    { "t": 0.3, "type": "tap", "key": "history-search-input" },
+    { "t": 0.4, "type": "type", "text": "release" },
+    { "t": 0.8, "type": "tap", "key": "history-row-preview-1" },
+    { "t": 1.0, "type": "tap", "key": "history-copy" },
+    { "t": 1.2, "type": "tap", "key": "history-delete" },
+    { "t": 1.9, "type": "tap", "key": "history-undo" },
+    { "t": 2.6, "type": "tap", "key": "history-search-clear" },
+    { "t": 3.0, "type": "tap", "key": "history-row-preview-1" },
+    { "t": 3.2, "type": "key", "name": "Down" },
+    { "t": 3.5, "type": "tap", "key": "history-delete" },
+    { "t": 4.2, "type": "key", "name": "z", "cmd": true }
+  ]
+}

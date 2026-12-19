@@ -94,6 +94,8 @@ Open Settings from the tray icon.
 
 - **Hotkey**: record a new key combination in the Settings window.
 - **Microphone**: the system default or a chosen input device.
+- **Interface language**: System (the Windows display language), English, or Español. It changes Murmur's windows and tray menu, not the language you dictate. Unsupported system languages fall back to English.
+- **Speech language**: Auto, or the language you speak. Every supported language is in the list. **Choose model** recommends the speech models that fit it. Murmur transcribes in that language and does not translate.
 - **Speech recognition model**: download and select a model in **Engine**. Downloads stay on your computer for reuse.
 - **STT device**: GPU or CPU. STT means speech to text, the speech recognition step. Parakeet uses DirectML on the discrete GPU. The other speech models use Vulkan when available and fall back to the CPU. A discrete GPU is a separate graphics card. DirectML is a Microsoft technology that runs models on the GPU.
 - **AI cleanup**: on or off. You can also change this in the tray menu.

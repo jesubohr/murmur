@@ -1,0 +1,6 @@
+{
+  "events": [
+    { "t": 0.1, "type": "tap", "key": "history-row-preview-1" },
+    { "t": 1.2, "type": "tap", "key": "history-back" }
+  ]
+}

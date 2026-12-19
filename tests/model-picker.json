@@ -1,0 +1,7 @@
+{
+  "events": [
+    { "t": 0.2, "type": "key", "name": "Escape" },
+    { "t": 0.5, "type": "tap", "key": "choose-model" },
+    { "t": 0.8, "type": "tap", "x": 5, "y": 5 }
+  ]
+}

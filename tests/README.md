@@ -7,7 +7,7 @@ native binaries. Run these commands from the project root. You can also use
 | Command | What it checks |
 | --- | --- |
 | `pnpm test` | Audio decoding, speech thresholds, resampling, transcript splitting, cleanup fallback, and typed input. GitHub Actions runs the Rust suite on PRs and pushes to main. |
-| `pnpm run test:e2e` | App startup, Escape cancellation, hold and toggle recording, overlay rendering, transcription, cleanup, history, delivery to a file, Settings open and reopen, and shutdown. |
+| `pnpm run test:e2e` | App startup, Escape cancellation, hold and toggle recording, overlay rendering, transcription, cleanup, history, delivery to a file, Settings open and reopen, the interface language switch, and shutdown. |
 | `pnpm run test:models` | Ten WAV files and one typed Spanish question. Checks cleanup and key phrases, then prints stage timings. Review the two Spanish WAV results manually because the English voice distorts them. |
 | `pnpm run bench` | First inference and median of five warm runs on the same ten-second clip for CPU and DirectML. Requires a discrete GPU. |
 
@@ -40,7 +40,7 @@ settings. Inspect the `onboarding-*.png` images in the artifact directory.
 
 The runner prints the artifact directory and removes the large model cache
 after each run. Inspect `logs/murmur.log`,
-`history.jsonl`, `listening.png`, `processing.png`, `settings-open.png`, and `settings-reopen.png` for desktop failures.
+`history.jsonl`, `listening.png`, `processing.png`, `interface-language.png`, `model-picker*.png`, `settings-open.png`, and `settings-reopen.png` for desktop failures.
 The screenshot check detects blank output. Inspect layout and text manually.
 Model and benchmark runs save `report.json` and `bench.json`, respectively.
 The older Notepad check below still covers real paste manually.

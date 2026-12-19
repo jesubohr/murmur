@@ -94,7 +94,7 @@ function Test-Desktop {
     & $exe --preview --script tests/settings.json --at 1.6 --tree "$run/dictionary.json" --snap "$run/dictionary.png"
     if ($LASTEXITCODE) { throw "Rune dictionary preview failed" }
     $dictionary = (Get-Content "$run/dictionary.json" -Raw -Encoding UTF8 | ConvertFrom-Json).elements
-    if (!($dictionary | Where-Object { $_.key -eq 'remove-term-0' -and $_.label -eq 'Remove Rune' })) {
+    if (!($dictionary | Where-Object { $_.key -eq 'remove-term-0' -and $_.label -like '*Rune*' })) {
         throw "Adding a vocabulary term failed"
     }
     & $exe --preview --script tests/settings.json --at 2.5 --tree "$run/general.json" --snap "$run/general.png"
@@ -103,6 +103,87 @@ function Test-Desktop {
     if (!($general | Where-Object { $_.key -eq 'shortcut-keys' -and $_.label -eq 'Ctrl Shift K' })) {
         throw "Shortcut capture failed"
     }
+    & $exe --preview --script tests/interface-language.json --at 0.6 --tree "$run/interface-language.json" --snap "$run/interface-language.png"
+    if ($LASTEXITCODE) { throw "Interface language preview failed" }
+    $translated = (Get-Content "$run/interface-language.json" -Raw -Encoding UTF8 | ConvertFrom-Json).elements
+    if (!($translated | Where-Object { $_.key -eq 'interface-language-trigger' })) {
+        throw "Missing interface language choice"
+    }
+    if (!($translated | Where-Object { $_.key -eq 'nav-History' -and $_.label -eq 'Historial' })) {
+        throw "Interface language did not update the visible UI"
+    }
+    Write-Host "PASS interface language switch updates the UI"
+    & $exe --preview --script tests/interface-language.json --at 1.3 --tree "$run/interface-language-mic.json" --snap "$run/interface-language-mic.png"
+    if ($LASTEXITCODE) { throw "Interface language microphone preview failed" }
+    $mic = (Get-Content "$run/interface-language-mic.json" -Raw -Encoding UTF8 | ConvertFrom-Json).elements
+    if (!($mic | Where-Object { $_.key -eq 'mic-item1' -and $_.label -eq 'Predeterminado' -and $_.itemSelected })) {
+        throw "Spanish microphone default is not translated or not selected"
+    }
+    & $exe --preview --script tests/interface-language.json --at 2.3 --tree "$run/interface-language-back.json" --snap "$run/interface-language-back.png"
+    if ($LASTEXITCODE) { throw "Interface language switch back preview failed" }
+    $back = (Get-Content "$run/interface-language-back.json" -Raw -Encoding UTF8 | ConvertFrom-Json).elements
+    if (!($back | Where-Object { $_.key -eq 'nav-History' -and $_.label -eq 'History' })) {
+        throw "Interface language did not switch back to English"
+    }
+    Write-Host "PASS interface language switch back and microphone default"
+    & $exe --preview --scene hud --at 0.5 --tree "$run/hud.json" --snap "$run/hud.png"
+    if ($LASTEXITCODE) { throw "HUD preview failed" }
+    $hud = (Get-Content "$run/hud.json" -Raw -Encoding UTF8 | ConvertFrom-Json).elements
+    $pill = $hud | Where-Object { $_.key -eq "hud-preview-0" }
+    $wave = $hud | Where-Object { $_.key -eq "listening-wave" } | Select-Object -First 1
+    $elapsed = $hud | Where-Object { $_.key -eq "elapsed" } | Select-Object -First 1
+    if (!$pill -or !$wave -or $wave.role -ne "image") { throw "HUD waveform is missing" }
+    if ($wave.rect[2] -ne 136 -or $wave.rect[3] -ne 40) { throw "HUD waveform is mis-sized: $($wave.rect)" }
+    if ($pill.rect[2] -lt 220 -or $pill.rect[2] -gt 230) { throw "HUD pill is not compact: $($pill.rect[2])" }
+    if ($wave.rect[0] -lt $pill.rect[0] -or ($wave.rect[0] + $wave.rect[2]) -gt ($pill.rect[0] + $pill.rect[2]) -or
+        $wave.rect[1] -lt $pill.rect[1] -or ($wave.rect[1] + $wave.rect[3]) -gt ($pill.rect[1] + $pill.rect[3])) {
+        throw "HUD waveform leaves the pill"
+    }
+    if (!$elapsed -or $elapsed.rect[2] -ne 44) { throw "HUD timer slot is not 44 points wide" }
+    if ($elapsed.rect[0] -lt $pill.rect[0] -or ($elapsed.rect[0] + $elapsed.rect[2]) -gt ($pill.rect[0] + $pill.rect[2])) {
+        throw "HUD timer leaves the pill"
+    }
+    if (!($hud | Where-Object { $_.key -eq "hud-preview-reduced" })) { throw "HUD reduced motion sample is missing" }
+    Write-Host "PASS HUD waveform stays inside the compact pill with a stable timer"
+    # The speech model picker ranks by speech language, not interface language.
+    foreach ($scene in @("model-picker", "model-picker-en", "model-picker-es", "model-picker-es-interface", "model-picker-ja-current", "model-picker-download", "model-picker-error")) {
+        & $exe --preview --scene $scene --tree "$run/$scene.json" --snap "$run/$scene.png"
+        if ($LASTEXITCODE) { throw "Speech model picker preview failed: $scene" }
+    }
+    $auto = (Get-Content "$run/model-picker.json" -Raw -Encoding UTF8 | ConvertFrom-Json).elements
+    if (!($auto | Where-Object { $_.key -eq "model-picker" -and $_.role -eq "dialog" })) { throw "Speech model picker did not open" }
+    $autoFirst = @($auto | Where-Object { $_.key -like "model-card-*" })[0].key
+    if ($autoFirst -ne "model-card-cohere-transcribe-2.0-nano") { throw "Auto did not keep the current model: $autoFirst" }
+    if (!($auto | Where-Object { $_.key -eq "model-picker-subtitle" -and $_.text -eq "Best fit for automatic detection" })) { throw "The Auto subtitle is missing" }
+    $en = (Get-Content "$run/model-picker-en.json" -Raw -Encoding UTF8 | ConvertFrom-Json).elements
+    $enFirst = @($en | Where-Object { $_.key -like "model-card-*" })[0].key
+    if ($enFirst -notin @("model-card-cohere-transcribe-2.0", "model-card-cohere-transcribe-2.0-nano", "model-card-canary-180m-flash", "model-card-moonshine-base")) { throw "The English recommendation is unexpected: $enFirst" }
+    $es = (Get-Content "$run/model-picker-es.json" -Raw -Encoding UTF8 | ConvertFrom-Json).elements
+    $esFirst = @($es | Where-Object { $_.key -like "model-card-*" })[0].key
+    if ($esFirst -notin @("model-card-cohere-transcribe-2.0", "model-card-cohere-transcribe-2.0-nano")) { throw "The Spanish recommendation is unexpected: $esFirst" }
+    if (!($es | Where-Object { $_.key -eq "fit-cohere-transcribe-2.0-nano" -and $_.text -eq "Supported" })) { throw "Cohere is not shown as supporting Spanish" }
+    if (!($es | Where-Object { $_.key -eq "fit-parakeet" -and $_.text -eq "Auto" })) { throw "Parakeet is not shown as auto-detecting Spanish" }
+    $esUi = (Get-Content "$run/model-picker-es-interface.json" -Raw -Encoding UTF8 | ConvertFrom-Json).elements
+    $esUiFirst = @($esUi | Where-Object { $_.key -like "model-card-*" })[0].key
+    if ($esUiFirst -ne $esFirst) { throw "The interface language changed the recommendation" }
+    if (!($esUi | Where-Object { $_.key -eq "model-picker" -and $_.label -eq "Elige un modelo de voz" })) { throw "The model picker is not translated" }
+    if (!($esUi | Where-Object { $_.key -eq "model-picker-subtitle" -and $_.text -eq "Mejor opción para Español" })) { throw "The Spanish subtitle is missing" }
+    $ja = (Get-Content "$run/model-picker-ja-current.json" -Raw -Encoding UTF8 | ConvertFrom-Json).elements
+    if ($ja | Where-Object { $_.key -eq "model-card-parakeet" }) { throw "Parakeet was not filtered for Japanese" }
+    if (!($ja | Where-Object { $_.key -eq "fit-canary-180m-flash" -and $_.text -eq "Not supported" })) { throw "The unsupported language is not shown on the current model" }
+    $download = (Get-Content "$run/model-picker-download.json" -Raw -Encoding UTF8 | ConvertFrom-Json).elements
+    if (!($download | Where-Object { $_.key -eq "progress-canary-180m-flash" -and $_.role -eq "progressbar" })) { throw "The download progress is missing" }
+    $failed = (Get-Content "$run/model-picker-error.json" -Raw -Encoding UTF8 | ConvertFrom-Json).elements
+    if (!($failed | Where-Object { $_.key -eq "retry-canary-180m-flash" })) { throw "Retry is missing after a failed download" }
+    foreach ($state in @(@{At=0.1; Open=$true}, @{At=0.4; Open=$false}, @{At=0.7; Open=$true}, @{At=1.0; Open=$false})) {
+        $prefix = "$run/model-picker-keys-$($state.At)"
+        & $exe --preview --scene model-picker-es --script tests/model-picker.json --at $state.At --tree "$prefix.json" --snap "$prefix.png"
+        if ($LASTEXITCODE) { throw "Speech model picker key preview failed" }
+        $elements = (Get-Content "$prefix.json" -Raw -Encoding UTF8 | ConvertFrom-Json).elements
+        $open = [bool]($elements | Where-Object { $_.key -eq "model-picker" -and !$_.inert })
+        if ($open -ne $state.Open) { throw "The model picker open state at $($state.At) was $open" }
+    }
+    Write-Host "PASS speech model picker recommends by language and closes with Escape and the backdrop"
     foreach ($scene in @("delete-speech", "delete-cleanup")) {
         & $exe --preview --scene $scene --script tests/delete-model.json --at 0.2 --tree "$run/$scene.json" --snap "$run/$scene.png"
         if ($LASTEXITCODE) { throw "Model deletion dialog preview failed" }
@@ -126,6 +207,90 @@ function Test-Desktop {
         throw "Missing update link or CSV export button"
     }
     Write-Host "PASS update banner and History export control"
+    & $exe --preview --scene history --tree "$run/history-list.json" --snap "$run/history-list.png"
+    if ($LASTEXITCODE) { throw "History preview failed" }
+    $records = (Get-Content "$run/history-list.json" -Raw -Encoding UTF8 | ConvertFrom-Json).elements
+    if (!($records | Where-Object { $_.key -eq 'history-row-preview-1' -and $_.role -eq 'option' -and $_.itemSelected })) {
+        throw "The newest History record is not selected"
+    }
+    if (!($records | Where-Object { $_.key -eq 'history-list-scroll' }) -or
+        !($records | Where-Object { $_.key -eq 'history-details-scroll' })) {
+        throw "History needs two scrollable panels"
+    }
+    if (!($records | Where-Object { $_.key -eq 'history-cleaned' -and $_.text -like "Let's move the release*" })) {
+        throw "History details do not show the cleaned transcription"
+    }
+    foreach ($step in @(
+        @{ At='0.2'; Name='record' },
+        @{ At='0.7'; Name='search' },
+        @{ At='1.6'; Name='deleted' },
+        @{ At='2.4'; Name='undone' },
+        @{ At='3.3'; Name='keyboard' },
+        @{ At='4.6'; Name='undone-again' }
+    )) {
+        & $exe --preview --scene history --script tests/history.json --at $step.At --tree "$run/history-$($step.Name).json" --snap "$run/history-$($step.Name).png"
+        if ($LASTEXITCODE) { throw "History script preview failed at $($step.Name)" }
+    }
+    $readStep = { param($name) (Get-Content "$run/history-$name.json" -Raw -Encoding UTF8 | ConvertFrom-Json).elements }
+    $stepRows = { param($elements) @($elements | Where-Object { $_.key -like 'history-row-*' -and -not $_.exiting }) }
+    if (!(& $stepRows (& $readStep 'record') | Where-Object { $_.key -eq 'history-row-preview-2' -and $_.itemSelected })) {
+        throw "Choosing a record did not move the selection"
+    }
+    $search = & $readStep 'search'
+    if (@(& $stepRows $search).Count -ne 1 -or !((& $stepRows $search) | Where-Object { $_.key -eq 'history-row-preview-1' })) {
+        throw "History search did not filter the list"
+    }
+    if (!($search | Where-Object { $_.key -eq 'history-search-input' -and $_.text -eq 'release' })) {
+        throw "History search text was not entered"
+    }
+    $copied = Get-Content "$run/history-copy.txt" -Raw -Encoding UTF8
+    if ($copied.Trim() -ne "Let's move the release to Friday and tell the team at standup.") {
+        throw "History copy wrote unexpected text: $copied"
+    }
+    $deleted = & $readStep 'deleted'
+    if (!($deleted | Where-Object { $_.key -eq 'history-undo' -and -not $_.exiting }) -or
+        (& $stepRows $deleted | Where-Object { $_.key -eq 'history-row-preview-1' })) {
+        throw "History delete did not offer Undo or left the record"
+    }
+    $undone = & $readStep 'undone'
+    if (!(& $stepRows $undone | Where-Object { $_.key -eq 'history-row-preview-1' -and $_.itemSelected }) -or
+        ($undone | Where-Object { $_.key -eq 'history-undo' -and -not $_.exiting })) {
+        throw "History Undo did not put the record back and select it"
+    }
+    if (!(& $stepRows (& $readStep 'keyboard') | Where-Object { $_.key -eq 'history-row-preview-2' -and $_.itemSelected -and $_.focused })) {
+        throw "Down did not move the History selection"
+    }
+    if (!(& $stepRows (& $readStep 'undone-again') | Where-Object { $_.key -eq 'history-row-preview-2' -and $_.itemSelected })) {
+        throw "Ctrl+Z did not undo the History deletion"
+    }
+    Write-Host "PASS History selection, search, copy, delete, undo and keyboard navigation"
+    foreach ($at in @('0.8', '1.8')) {
+        & $exe --preview --scene history --size 720x480 --script tests/history-compact.json --at $at --tree "$run/history-small-$at.json" --snap "$run/history-small-$at.png"
+        if ($LASTEXITCODE) { throw "Small History preview failed at $at" }
+    }
+    $small = (Get-Content "$run/history-small-0.8.json" -Raw -Encoding UTF8 | ConvertFrom-Json).elements
+    $detailsPane = $small | Where-Object { $_.key -eq 'history-details' }
+    $copyButton = $small | Where-Object { $_.key -eq 'history-copy' }
+    $deleteButton = $small | Where-Object { $_.key -eq 'history-delete' }
+    if (!($small | Where-Object { $_.key -eq 'history-back' }) -or !$detailsPane -or !$copyButton -or !$deleteButton) {
+        throw "Small History details are missing Back or the actions"
+    }
+    foreach ($action in @($copyButton, $deleteButton)) {
+        if ($action.rect[0] -lt $detailsPane.rect[0] -or
+            ($action.rect[0] + $action.rect[2]) -gt ($detailsPane.rect[0] + $detailsPane.rect[2])) {
+            throw "A History action is clipped at the smallest window"
+        }
+    }
+    $smallBack = (Get-Content "$run/history-small-1.8.json" -Raw -Encoding UTF8 | ConvertFrom-Json).elements
+    if (!($smallBack | Where-Object { $_.key -eq 'history-list' }) -or
+        ($smallBack | Where-Object { $_.key -eq 'history-back' -and -not $_.exiting })) {
+        throw "History Back did not return to the list"
+    }
+    & $exe --preview --scene history-empty --tree "$run/history-empty.json" --snap "$run/history-empty.png"
+    if ($LASTEXITCODE) { throw "Empty History preview failed" }
+    $empty = (Get-Content "$run/history-empty.json" -Raw -Encoding UTF8 | ConvertFrom-Json).elements
+    if (!($empty | Where-Object { $_.key -eq 'history-empty' })) { throw "Empty History has no message" }
+    Write-Host "PASS History stays usable at the smallest window and when empty"
     Add-Type -ReferencedAssemblies System.Drawing -TypeDefinition @"
 using System;
 using System.Drawing;
@@ -202,6 +367,7 @@ public class TestKeys {
                 if ($mode -eq "cancel") {
                     Send-TestKey 0x1B 20
                     Wait-EventLogEntry 'Pipeline cancelled' 5
+                    Start-Sleep -Milliseconds 120
                     [TestKeys]::Capture($overlay, "$run/cancelling.png")
                     Start-Sleep -Milliseconds 230
                     [TestKeys]::Capture($overlay, "$run/cancelled.png")
