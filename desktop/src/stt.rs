@@ -27,6 +27,7 @@ const SPLIT_WINDOW_SAMPLES: usize = 32_000;
 const SPLIT_FRAME_SAMPLES: usize = 800;
 
 mod native;
+mod kirinki;
 
 pub struct Stt {
     backend: Backend,
@@ -36,6 +37,7 @@ pub struct Stt {
 enum Backend {
     Parakeet(Parakeet),
     Native(native::Native),
+    Kirinki(kirinki::Kirinki),
 }
 
 impl Stt {
@@ -45,6 +47,13 @@ impl Stt {
     }
 
     pub fn load_model(model: crate::models::SpeechModel, device: &str) -> Result<Self> {
+        if model == crate::models::SpeechModel::KirinkiGlobal {
+            let file = model.file().ok_or_else(|| anyhow!("missing Kirinki model file"))?;
+            let kirinki = kirinki::Kirinki::load(&file.path, device == "gpu")?;
+            let label = if kirinki.uses_gpu() { "Direct3D 11" } else { "CPU" };
+            log::info!("Kirinki Global uses {label}");
+            return Ok(Self { device_label: label.into(), backend: Backend::Kirinki(kirinki) });
+        }
         if !model.uses_native() {
             return Self::load(&crate::models::parakeet_dir(), device);
         }
@@ -57,6 +66,7 @@ impl Stt {
         match &mut self.backend {
             Backend::Parakeet(model) => model.warm_up(),
             Backend::Native(model) => model.warm_up(),
+            Backend::Kirinki(model) => model.warm_up(),
         }
     }
 
@@ -65,6 +75,7 @@ impl Stt {
             // The Parakeet path has no language hint in its runtime, so Auto behavior stays.
             Backend::Parakeet(model) => model.transcribe(samples, on_progress),
             Backend::Native(model) => model.transcribe(samples, language, on_progress),
+            Backend::Kirinki(model) => model.transcribe(samples, language, on_progress),
         }
     }
 
@@ -73,6 +84,7 @@ impl Stt {
         match &self.backend {
             Backend::Parakeet(_) => &[],
             Backend::Native(model) => model.supported_languages(),
+            Backend::Kirinki(model) => model.supported_languages(),
         }
     }
 }

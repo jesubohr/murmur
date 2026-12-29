@@ -17,6 +17,11 @@ either pnpm command to exercise DirectML with Parakeet or Vulkan with other spee
 Append `-SpeechModel whisper-tiny` (or another catalog ID) to check an installed
 speech model without changing your personal settings. The CLI also accepts
 `--speech-model <id>` for `--test` and `--bench`. Cleanup uses Qwen by default.
+Use `-SpeechModel kirinki-global -Device cpu` for Kirinki Global. Its Windows
+runtime also supports `-Device gpu` through Direct3D 11. To check its download, hash
+verification, recognition, and cancellation without changing personal settings,
+run `cargo test --manifest-path desktop/Cargo.toml --locked kirinki_global_recognizes -- --ignored --nocapture`.
+This downloads 133 MB to `desktop/target/verification/kirinki-model` if needed.
 Append `-CleanupModel eloq` or `-CleanupModel gemma` to the desktop or model
 check to use an installed cleanup model. Check `llm_device` in the model report
 or the GPU layer count in the desktop log. To check both models separately, run

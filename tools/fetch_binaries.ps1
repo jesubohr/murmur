@@ -1,4 +1,4 @@
-# Fetch the embedded Eloq runtime and DirectML.
+# Fetch the native runtimes and build Kirinki for Windows.
 param([switch]$Force)
 $ErrorActionPreference = "Stop"
 $ProgressPreference = "SilentlyContinue"
@@ -59,6 +59,7 @@ function Test-Present($dir, $names) {
 $tmp = Join-Path ([IO.Path]::GetTempPath()) ("murmur-fetch-" + [guid]::NewGuid())
 New-Item -ItemType Directory -Path $tmp | Out-Null
 try {
+    & (Join-Path $PSScriptRoot 'build_kirinki.ps1') -Force:$Force
     if (Test-Present $llamaDir $llamaFiles) {
         Write-Host "llama.cpp: already present"
     } else {

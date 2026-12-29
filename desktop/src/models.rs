@@ -39,6 +39,7 @@ impl CleanupModel {
             path: settings::models_dir().join(name),
             url: format!("https://huggingface.co/{repo}/resolve/main/{name}"),
             size: Some(size),
+            archive: None,
         })
     }
 
@@ -76,6 +77,8 @@ pub enum SpeechModel {
     #[default]
     #[serde(rename = "cohere-transcribe-2.0-nano")]
     Cohere2Nano,
+    #[serde(rename = "kirinki-global")]
+    KirinkiGlobal,
     #[serde(rename = "whisper-large-v3-turbo")]
     WhisperTurbo,
     #[serde(rename = "whisper-tiny")]
@@ -99,10 +102,11 @@ pub enum SpeechModel {
 }
 
 impl SpeechModel {
-    pub const ALL: [Self; 13] = [
+    pub const ALL: [Self; 14] = [
         Self::Parakeet,
         Self::Cohere2,
         Self::Cohere2Nano,
+        Self::KirinkiGlobal,
         Self::WhisperTurbo,
         Self::WhisperTiny,
         Self::WhisperBase,
@@ -120,6 +124,7 @@ impl SpeechModel {
             Self::Parakeet => "parakeet",
             Self::Cohere2 => "cohere-transcribe-2.0",
             Self::Cohere2Nano => "cohere-transcribe-2.0-nano",
+            Self::KirinkiGlobal => "kirinki-global",
             Self::WhisperTurbo => "whisper-large-v3-turbo",
             Self::WhisperTiny => "whisper-tiny",
             Self::WhisperBase => "whisper-base",
@@ -138,6 +143,7 @@ impl SpeechModel {
             Self::Parakeet => ("Parakeet v3", "25 languages", 670_000_000),
             Self::Cohere2 => ("Cohere Transcribe 2", "14 languages", 2352361856),
             Self::Cohere2Nano => ("Cohere Transcribe 2 Nano", "14 languages", 527797280),
+            Self::KirinkiGlobal => ("Kirinki Global", "12 languages", 133233274),
             Self::WhisperTurbo => ("Whisper Turbo", "Multilingual", 886381728),
             Self::WhisperTiny => ("Whisper Tiny", "Multilingual", 45981088),
             Self::WhisperBase => ("Whisper Base", "Multilingual", 84962880),
@@ -152,10 +158,18 @@ impl SpeechModel {
     }
 
     pub fn uses_native(self) -> bool {
-        self != Self::Parakeet
+        !matches!(self, Self::Parakeet | Self::KirinkiGlobal)
     }
 
     pub fn file(self) -> Option<ModelFile> {
+        if self == Self::KirinkiGlobal {
+            return Some(ModelFile {
+                path: settings::models_dir().join("speech/kirinki-global-v1.kbin"),
+                url: "https://huggingface.co/FeanorLabs/Kirinki-Global/resolve/89ee3f888432076d31830bc5373405cdd62b317a/portable/kirinki-global-v1.zip".into(),
+                size: Some(138551104),
+                archive: Some(&KIRINKI_ARCHIVE),
+            });
+        }
         if !self.uses_native() {
             return None;
         }
@@ -172,6 +186,7 @@ impl SpeechModel {
                 self.id()
             ),
             size: Some(self.metadata().2),
+            archive: None,
         })
     }
 
@@ -200,6 +215,10 @@ const PARAKEET_LANGUAGES: &[&str] = &[
 /// list as language hints.
 const COHERE_LANGUAGES: &[&str] = &[
     "en", "fr", "de", "it", "es", "pt", "el", "nl", "pl", "zh", "ja", "ko", "vi", "ar",
+];
+
+pub const KIRINKI_LANGUAGES: &[&str] = &[
+    "en", "es", "fr", "de", "it", "pt", "pl", "zh", "ja", "ko", "ar", "vi",
 ];
 
 /// What a catalog entry says about language coverage.
@@ -270,13 +289,14 @@ pub struct SpeechChoice {
 impl SpeechModel {
     /// Whether the model accepts an explicit language hint.
     pub fn language_hint(self) -> bool {
-        self.uses_native()
+        self != Self::Parakeet
     }
 
     fn coverage(self) -> Coverage {
         match self {
             Self::Parakeet => Coverage::Exact(PARAKEET_LANGUAGES),
             Self::Cohere2 | Self::Cohere2Nano => Coverage::Exact(COHERE_LANGUAGES),
+            Self::KirinkiGlobal => Coverage::Exact(KIRINKI_LANGUAGES),
             Self::Canary | Self::Moonshine => Coverage::Exact(&["en"]),
             // Whisper and Qwen are multilingual, but the local contract does
             // not list their languages. The loaded runtime list is used for
@@ -509,7 +529,7 @@ fn speech_selection_preserves_old_settings_and_round_trips_every_model() {
             model
         );
         if let Some(file) = model.file() {
-            assert!(file
+            assert!(file.archive.is_some() || file
                 .url
                 .ends_with(file.path.file_name().unwrap().to_str().unwrap()));
             assert!(file.size.unwrap() > 0);
@@ -522,7 +542,22 @@ pub struct ModelFile {
     size: Option<u64>,
     pub path: PathBuf,
     pub url: String,
+    archive: Option<&'static ModelArchive<'static>>,
 }
+
+struct ModelArchive<'a> {
+    entry: &'a str,
+    size: u64,
+    sha256: &'a str,
+    model_sha256: &'a str,
+}
+
+const KIRINKI_ARCHIVE: ModelArchive<'static> = ModelArchive {
+    entry: "kirinki-global-v1.kbin",
+    size: 133233274,
+    sha256: "ac0e9efac7337aac28cd6973a9b3bb8741a36a7e578417e9153ed451063d39e9",
+    model_sha256: "d306e155b15787e1377e360eee16c978c4688ed9dd666cf6cd9229a87d32049e",
+};
 
 impl ModelFile {
     pub fn installed(&self) -> bool {
@@ -539,6 +574,7 @@ pub fn parakeet_dir() -> PathBuf {
 fn all_files() -> Vec<ModelFile> {
     let parakeet = |name: &str| ModelFile {
         size: None,
+        archive: None,
         path: parakeet_dir().join(name),
         url: format!("{PARAKEET_URL}/{name}"),
     };
@@ -560,7 +596,7 @@ pub fn download(files: Vec<ModelFile>, mut on_progress: impl FnMut(&str, u64, u6
         if !response.status().is_success() {
             bail!("Download of {name} failed: HTTP {}", response.status());
         }
-        let total = file.size.or(response.content_length()).unwrap_or(0);
+        let total = file.archive.map(|archive| archive.size).or(file.size).or(response.content_length()).unwrap_or(0);
         fs::create_dir_all(file.path.parent().unwrap())?;
         let partial = file.path.with_extension("part");
         let mut out = File::create(&partial)?;
@@ -578,9 +614,98 @@ pub fn download(files: Vec<ModelFile>, mut on_progress: impl FnMut(&str, u64, u6
             bail!("Download of {name} was cut short");
         }
         drop(out);
-        fs::rename(&partial, &file.path)?;
+        if let Some(archive) = file.archive {
+            install_archive(&partial, &file.path, file.size.unwrap(), archive)?;
+        } else {
+            fs::rename(&partial, &file.path)?;
+        }
     }
     Ok(())
+}
+
+fn verify_sha256(path: &std::path::Path, expected: &str) -> Result<()> {
+    use sha2::{Digest, Sha256};
+    let mut reader = File::open(path)?;
+    let mut hash = Sha256::new();
+    let mut buffer = [0u8; 256 * 1024];
+    loop {
+        let count = reader.read(&mut buffer)?;
+        if count == 0 { break; }
+        hash.update(&buffer[..count]);
+    }
+    if format!("{:x}", hash.finalize()) != expected {
+        bail!("Checksum mismatch for {}", path.display());
+    }
+    Ok(())
+}
+
+fn install_archive(archive_path: &std::path::Path, destination: &std::path::Path, size: u64, archive: &ModelArchive<'_>) -> Result<()> {
+    verify_sha256(archive_path, archive.sha256)?;
+    let unpacked = destination.with_extension("unpacked.part");
+    let result = (|| -> Result<()> {
+        let mut zip = zip::ZipArchive::new(File::open(archive_path)?)?;
+        let entry = zip.by_name(archive.entry)?;
+        if entry.size() != size { bail!("Unexpected model size in archive"); }
+        let mut output = File::create(&unpacked)?;
+        let written = std::io::copy(&mut entry.take(size + 1), &mut output)?;
+        if written != size { bail!("Incomplete model archive"); }
+        drop(output);
+        verify_sha256(&unpacked, archive.model_sha256)?;
+        fs::rename(&unpacked, destination)?;
+        Ok(())
+    })();
+    if result.is_err() { let _ = fs::remove_file(&unpacked); }
+    result?;
+    fs::remove_file(archive_path)?;
+    Ok(())
+}
+
+#[test]
+fn kirinki_only_offers_its_twelve_trained_languages() {
+    let model = SpeechModel::KirinkiGlobal;
+    for code in KIRINKI_LANGUAGES {
+        assert_eq!(model.language_fit(code, model, &[]), LanguageFit::Hint);
+    }
+    for code in ["nl", "el", "uk"] {
+        assert_eq!(model.language_fit(code, model, &[]), LanguageFit::Unsupported);
+        assert!(!speech_choices(code, &[], SpeechModel::Cohere2Nano, |_| false)
+            .iter().any(|choice| choice.model == model));
+    }
+}
+
+#[test]
+fn model_archive_checks_both_hashes_and_keeps_existing_model_on_failure() {
+    use sha2::{Digest, Sha256};
+    let root = std::env::temp_dir().join(format!("murmur-archive-{}", std::process::id()));
+    fs::create_dir_all(&root).unwrap();
+    let archive_path = root.join("download.part");
+    let destination = root.join("model.kbin");
+    let make_zip = || {
+        let mut zip = zip::ZipWriter::new(File::create(&archive_path).unwrap());
+        zip.start_file("model.kbin", zip::write::SimpleFileOptions::default()).unwrap();
+        zip.write_all(b"model").unwrap();
+        zip.finish().unwrap();
+    };
+    make_zip();
+    let archive_hash = format!("{:x}", Sha256::digest(fs::read(&archive_path).unwrap()));
+    let model_hash = format!("{:x}", Sha256::digest(b"model"));
+    let mut archive = ModelArchive {
+        entry: "model.kbin", size: fs::metadata(&archive_path).unwrap().len(),
+        sha256: "invalid", model_sha256: "invalid",
+    };
+    fs::write(&destination, b"keep").unwrap();
+    assert!(install_archive(&archive_path, &destination, 5, &archive).is_err());
+    assert_eq!(fs::read(&destination).unwrap(), b"keep");
+    archive.sha256 = &archive_hash;
+    assert!(install_archive(&archive_path, &destination, 5, &archive).is_err());
+    assert_eq!(fs::read(&destination).unwrap(), b"keep");
+    assert!(!destination.with_extension("unpacked.part").exists());
+    archive.model_sha256 = &model_hash;
+    assert!(install_archive(&archive_path, &destination, 6, &archive).is_err());
+    install_archive(&archive_path, &destination, 5, &archive).unwrap();
+    assert_eq!(fs::read(&destination).unwrap(), b"model");
+    assert!(!archive_path.exists());
+    fs::remove_dir_all(root).unwrap();
 }
 
 #[test]
@@ -590,6 +715,7 @@ fn incomplete_speech_download_is_not_installed() {
         path: path.clone(),
         url: String::new(),
         size: Some(4),
+        archive: None,
     };
     std::fs::write(&path, [0u8; 2]).unwrap();
     assert!(!file.installed());
@@ -624,6 +750,9 @@ impl DownloadedModel {
                 }
             }
             for path in locations {
+                if file.archive.is_some() {
+                    paths.push(path.with_extension("unpacked.part"));
+                }
                 paths.push(path.with_extension("part"));
                 paths.push(path.with_file_name(format!("{}.part", path.file_name().unwrap().to_string_lossy())));
                 paths.push(path);

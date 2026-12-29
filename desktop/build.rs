@@ -35,7 +35,7 @@ fn main() {
                 .is_some_and(|name| name == profile.as_str())
         })
         .expect("Cargo profile directory");
-    for name in ["llama", "eloq", "transcribe"] {
+    for name in ["llama", "eloq", "transcribe", "kirinki"] {
         copy_tree(&root.join("resources").join(name), &target.join(name));
     }
     println!("cargo:rerun-if-changed=dml/DirectML.dll");

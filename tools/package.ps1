@@ -15,7 +15,7 @@ try {
     }
     if (!(Test-Path -LiteralPath $MakeNsis)) { throw 'Install NSIS or pass -MakeNsis with the path to makensis.exe' }
     $release = (Resolve-Path desktop/target/release).Path
-    foreach ($file in 'murmur.exe', 'DirectML.dll', 'llama/llama-server.exe', 'eloq/python.exe', 'transcribe/transcribe-native-windows-x86_64-cpu-vulkan/transcribe.dll') {
+    foreach ($file in 'murmur.exe', 'DirectML.dll', 'llama/llama-server.exe', 'eloq/python.exe', 'transcribe/transcribe-native-windows-x86_64-cpu-vulkan/transcribe.dll', 'kirinki/kirinki.dll') {
         if (!(Test-Path -LiteralPath (Join-Path $release $file))) { throw "Missing runtime: $file" }
     }
     $output = Join-Path $release 'bundle/nsis'

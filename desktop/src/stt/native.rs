@@ -313,7 +313,7 @@ impl Drop for Native {
     }
 }
 
-fn split_point(samples: &[f32]) -> usize {
+pub(super) fn split_point(samples: &[f32]) -> usize {
     (288_000..320_000 - 800)
         .step_by(800)
         .min_by(|&a, &b| {

@@ -349,7 +349,7 @@ public class TestKeys {
     try {
         $script:offset = 0
         Wait-EventLogEntry 'Hotkey F24 registered'
-        $expected = if ($Device -eq "cpu") { "CPU" } elseif ($SpeechModel -eq "parakeet") { "DirectML" } else { "Vulkan" }
+        $expected = if ($Device -eq "cpu") { "CPU" } elseif ($SpeechModel -eq "parakeet") { "DirectML" } elseif ($SpeechModel -eq "kirinki-global") { "Direct3D 11" } else { "Vulkan" }
         Wait-EventLogEntry "STT ready on $expected" 120
         Wait-EventLogEntry 'LLM ready,' 180
         if ((Get-Content $log -Raw -Encoding UTF8) -notmatch 'Overlay HWND (\d+)') { throw "Missing overlay handle" }
@@ -459,7 +459,7 @@ try {
             $median = ($result.warm_runs_ms | Sort-Object)[2]
             Write-Host "$($result.device) first $($result.first_run_ms) ms, warm median $median ms"
         }
-        if ($results[1].device -notlike "DirectML*") { throw "GPU benchmark requires a discrete GPU" }
+        if ($results[1].device -notmatch "^(DirectML|Direct3D 11|Vulkan)") { throw "GPU benchmark requires a discrete GPU" }
     } elseif ($Models) {
         $files = (Get-ChildItem tests/audio/*.wav).FullName
         $spanish = "Eh, ¿cuál es la capital de España?"

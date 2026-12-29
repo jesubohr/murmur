@@ -23,3 +23,5 @@ tests/*.png
 # Local landing page design checks
 .taste-skill/
 desktop/gen/schemas/
+
+desktop/resources/kirinki/

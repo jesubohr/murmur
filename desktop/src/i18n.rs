@@ -186,6 +186,7 @@ texts! {
     OpenLogFolder => ("Open log folder", "Abrir carpeta de registros"),
     Languages25 => ("25 languages", "25 idiomas"),
     Languages14 => ("14 languages", "14 idiomas"),
+    Languages12 => ("12 languages", "12 idiomas"),
     Multilingual => ("Multilingual", "Multilingüe"),
     EnglishLanguage => ("English", "Inglés"),
 
@@ -834,6 +835,7 @@ pub fn model_description(lang: Lang, description: &str) -> String {
     match description {
         "25 languages" => t(lang, Text::Languages25).into(),
         "14 languages" => t(lang, Text::Languages14).into(),
+        "12 languages" => t(lang, Text::Languages12).into(),
         "Multilingual" => t(lang, Text::Multilingual).into(),
         "English" => t(lang, Text::EnglishLanguage).into(),
         _ => description.into(),
