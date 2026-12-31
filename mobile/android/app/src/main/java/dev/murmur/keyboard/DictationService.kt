@@ -18,8 +18,18 @@ import kotlin.math.*
 
 class DictationService : AccessibilityService(), SharedPreferences.OnSharedPreferenceChangeListener {
     companion object {
-        @Volatile var connected = false
-            private set
+        @Volatile private var instance: DictationService? = null
+        val connected get() = instance != null
+        var practiceFocused = false
+            set(value) {
+                field = value
+                instance?.updateBubbleVisibility()
+            }
+        var appVisible = false
+            set(value) {
+                field = value
+                instance?.updateBubbleVisibility()
+            }
     }
     private val speech by lazy { Speech(this) }
     private val prefs by lazy { getSharedPreferences("murmur", 0) }
@@ -31,6 +41,10 @@ class DictationService : AccessibilityService(), SharedPreferences.OnSharedPrefe
     private val keepAliveChannel = "background"
     private val keepAliveId = 42
     private var bubble: ImageButton? = null
+    private fun updateBubbleVisibility() {
+        bubble?.visibility = if (appVisible && !practiceFocused) View.GONE else View.VISIBLE
+    }
+
     private var recording = false
     private var busy = false
     private var token = kotlin.random.Random.nextInt()
@@ -49,15 +63,15 @@ class DictationService : AccessibilityService(), SharedPreferences.OnSharedPrefe
     }
 
     override fun onServiceConnected() {
-        if (connected) return
-        connected = true
+        if (instance === this) { render(); return }
+        instance = this
         val filter = IntentFilter(actionName).apply {
             addAction(Intent.ACTION_SCREEN_OFF)
             addAction(Intent.ACTION_USER_PRESENT)
             addAction(Intent.ACTION_SCREEN_ON)
         }
         registerReceiver(receiver, filter, RECEIVER_NOT_EXPORTED)
-        notices.createNotificationChannel(NotificationChannel(channel, "Dictation", NotificationManager.IMPORTANCE_LOW))
+        notices.createNotificationChannel(NotificationChannel(channel, getString(R.string.channel), NotificationManager.IMPORTANCE_LOW))
         keepAlive()
         prefs.registerOnSharedPreferenceChangeListener(this)
         render()
@@ -65,15 +79,15 @@ class DictationService : AccessibilityService(), SharedPreferences.OnSharedPrefe
 
     private fun keepAlive() {
         notices.createNotificationChannel(
-            NotificationChannel(keepAliveChannel, "Background service", NotificationManager.IMPORTANCE_LOW).apply {
+            NotificationChannel(keepAliveChannel, getString(R.string.service), NotificationManager.IMPORTANCE_LOW).apply {
                 setShowBadge(false)
                 lockscreenVisibility = Notification.VISIBILITY_SECRET
             }
         )
         val notification = Notification.Builder(this, keepAliveChannel)
             .setSmallIcon(android.R.drawable.ic_btn_speak_now)
-            .setContentTitle("Murmur is ready")
-            .setContentText("Dictation shortcuts stay available in the background.")
+            .setContentTitle(getString(R.string.ready))
+            .setContentText(getString(R.string.background))
             .setVisibility(Notification.VISIBILITY_SECRET)
             .setOngoing(true)
             .build()
@@ -84,6 +98,14 @@ class DictationService : AccessibilityService(), SharedPreferences.OnSharedPrefe
         }
     }
 
+    override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
+        super.onConfigurationChanged(newConfig)
+        if (connected) {
+            keepAlive()
+            render()
+        }
+    }
+
     override fun onSharedPreferenceChanged(p: SharedPreferences, key: String?) {
         if (key == "floating" || key == "notification") reset()
     }
@@ -91,8 +113,8 @@ class DictationService : AccessibilityService(), SharedPreferences.OnSharedPrefe
     override fun onAccessibilityEvent(event: AccessibilityEvent?) = Unit
     override fun onInterrupt() = reset()
     override fun onDestroy() {
-        if (connected) {
-            connected = false
+        if (instance === this) {
+            instance = null
             prefs.unregisterOnSharedPreferenceChangeListener(this)
             unregisterReceiver(receiver)
         }
@@ -106,14 +128,14 @@ class DictationService : AccessibilityService(), SharedPreferences.OnSharedPrefe
         override fun onStartInput(info: EditorInfo, restarting: Boolean) {
             super.onStartInput(info, restarting)
             selection = info.initialSelStart to info.initialSelEnd
-            if (recording || busy) reset("Field changed. Dictation canceled.")
+            if (recording || busy) reset(getString(R.string.changed))
         }
         override fun onFinishInput() {
             if (recording || busy) reset()
             super.onFinishInput()
         }
         override fun onUpdateSelection(a: Int,b: Int,c: Int,d: Int,e: Int,f: Int) {
-            if ((recording || busy) && selection != (c to d)) reset("Cursor moved. Dictation canceled.")
+            if ((recording || busy) && selection != (c to d)) reset(getString(R.string.moved))
             selection = c to d
         }
     }
@@ -138,9 +160,9 @@ class DictationService : AccessibilityService(), SharedPreferences.OnSharedPrefe
     private fun tap() {
         if (busy) { reset(); return }
         if (recording) { stop(); return }
-        if (!eligible()) return reset("Tap a text field first")
+        if (!eligible()) return reset(getString(R.string.field))
         if (checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != 0)
-            return reset("Allow microphone access in Murmur")
+            return reset(getString(R.string.allow))
         recording = true
         render()
         handler.postDelayed(timeout, 60000)
@@ -149,7 +171,8 @@ class DictationService : AccessibilityService(), SharedPreferences.OnSharedPrefe
             if (target != null && eligible()) {
                 reset()
                 target.commitText(text, 1, null)
-            } else reset("Field unavailable. Nothing inserted.")
+                History.append(prefs, text)
+            } else reset(getString(R.string.unavailable))
         }, { reset(it) })
     }
 
@@ -174,12 +197,12 @@ class DictationService : AccessibilityService(), SharedPreferences.OnSharedPrefe
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
             val builder = Notification.Builder(this, channel)
                 .setSmallIcon(android.R.drawable.ic_btn_speak_now)
-                .setContentTitle(if (recording) "Listening" else if (busy) "Transcribing" else "Start dictation")
+                .setContentTitle(if (recording) getString(R.string.listening) else if (busy) getString(R.string.transcribing) else getString(R.string.start))
                 .setVisibility(Notification.VISIBILITY_SECRET)
                 .setOngoing(true)
                 .setContentIntent(control(busy))
-            if (!busy) builder.addAction(Notification.Action.Builder(null, if (recording) "Stop" else "Start dictation", control(false)).build())
-            if (recording || busy) builder.addAction(Notification.Action.Builder(null, "Cancel", control(true)).build())
+            if (!busy) builder.addAction(Notification.Action.Builder(null, if (recording) getString(R.string.stop) else getString(R.string.start), control(false)).build())
+            if (recording || busy) builder.addAction(Notification.Action.Builder(null, getString(R.string.cancel), control(true)).build())
             notices.notify(41, builder.build())
         }
     }
@@ -202,7 +225,7 @@ class DictationService : AccessibilityService(), SharedPreferences.OnSharedPrefe
                 setColor(if (recording) Color.rgb(80,59,237) else Color.TRANSPARENT)
             }
             alpha = if (recording) 1f else .72f
-            contentDescription = if (recording) "Stop dictation" else if (busy) "Cancel transcription" else "Start dictation"
+            contentDescription = if (recording) getString(R.string.stop_dictation) else if (busy) getString(R.string.cancel_transcription) else getString(R.string.start)
             setOnClickListener { tap() }
         }
         var dx = 0f
@@ -233,6 +256,6 @@ class DictationService : AccessibilityService(), SharedPreferences.OnSharedPrefe
             }
             true
         }
-        runCatching { windows.addView(view, params); bubble = view }
+        runCatching { windows.addView(view, params); bubble = view; updateBubbleVisibility() }
     }
 }

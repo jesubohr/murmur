@@ -20,7 +20,9 @@ class Speech(private val context: Context) {
         val id = ++generation
         stopping = false
 
-        val language = context.getSharedPreferences("murmur", 0).getString("language", "auto")
+        val prefs = context.getSharedPreferences("murmur", 0)
+        val model = prefs.model()
+        val language = prefs.language(model)
         fun error(message: String) { main.post { if (id == generation) onError(message) } }
 
         TinyAsr.worker.execute {
@@ -47,13 +49,13 @@ class Speech(private val context: Context) {
                     }
                 } finally { mic.release() }
                 if (generation != id) return@execute
-                if (offset < 4800 || peak < 492) return@execute error("No speech detected")
-                val text = TinyAsr.transcribe(context, audio.copyOf(offset), language)
-                if (text.isBlank()) error("No speech detected")
+                if (offset < 4800 || peak < 492) return@execute error(context.getString(R.string.silence))
+                val text = TinyAsr.transcribe(context, audio.copyOf(offset), language, model)
+                if (text.isBlank()) error(context.getString(R.string.silence))
                 else main.post { if (generation == id) onResult(text) }
-            } catch (_: SecurityException) { error("Allow microphone access in Murmur") }
-            catch (_: Exception) { error("Dictation failed. Check the microphone and model.") }
-            catch (_: LinkageError) { error("Speech engine unavailable") }
+            } catch (_: SecurityException) { error(context.getString(R.string.allow)) }
+            catch (_: Exception) { error(context.getString(R.string.failed)) }
+            catch (_: LinkageError) { error(context.getString(R.string.engine)) }
         }
     }
 
@@ -64,13 +66,13 @@ class Speech(private val context: Context) {
 
 object TinyAsr {
     val worker = Executors.newSingleThreadExecutor()
-    private external fun decode(assets: AssetManager, samples: FloatArray, language: Int): ByteArray
+    private external fun decode(assets: AssetManager, samples: FloatArray, model: String, language: String): ByteArray
 
-    @Synchronized fun transcribe(context: Context, audio: ShortArray, language: String?): String {
+    @Synchronized fun transcribe(context: Context, audio: ShortArray, language: String, model: String = models.first()): String {
         System.loadLibrary("murmur_asr")
-        val choice = when (language) { "en" -> 1; "es" -> 2; else -> 0 }
+        require(model in models && (language == "auto" || language in model.split('-')))
         val pcm = FloatArray(audio.size) { audio[it] / 32768f }
-        val chunks = JSONArray(decode(context.assets, pcm, choice).toString(Charsets.UTF_8))
+        val chunks = JSONArray(decode(context.assets, pcm, model, language).toString(Charsets.UTF_8))
         return buildString {
             for (i in 0 until chunks.length()) {
                 val words = chunks.getJSONArray(i)

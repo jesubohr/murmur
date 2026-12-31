@@ -22,7 +22,7 @@ The fetch script verifies the pinned TinyASR source and model files. The APK inc
 
 ## Test recognition in isolation
 
-Install a debug build on a disposable emulator. The check sends a 16 kHz PCM fixture to the debug app and invokes the same TinyASR bridge used by the accessibility service. Review the printed words.
+Install a debug build on a disposable emulator. The check sends a 16 kHz PCM fixture to the debug app and invokes the same TinyASR bridge used by the accessibility service. The check exercises model changes, language fallback and history retention with isolated preferences. Review the printed words. The French and German model uses the debug-only french.pcm fixture (16 kHz mono PCM16). It uses Windows SpeechSynthesizer with the English voice reading “Bone jour, jeuh voo dray. Mare see bow coo. Bone jour nay.” The test checks for “merci”. Use native speech for accuracy testing.
 
 ```powershell
 .\android\gradlew.bat -p android :app:assembleDebug -PreactNativeArchitectures=x86_64

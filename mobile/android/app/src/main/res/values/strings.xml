@@ -1,4 +1,23 @@
 <resources>
     <string name="app_name">Murmur</string>
     <string name="accessibility_description">Murmur uses the active text field and cursor position to insert your offline dictation when you tap Stop. Your current keyboard stays selected. Murmur does not read the text around your cursor.</string>
+    <string name="channel">Dictation</string>
+    <string name="service">Background service</string>
+    <string name="ready">Murmur is ready</string>
+    <string name="background">Dictation shortcuts stay available in the background.</string>
+    <string name="changed">Field changed. Dictation canceled.</string>
+    <string name="moved">Cursor moved. Dictation canceled.</string>
+    <string name="field">Tap a text field first</string>
+    <string name="allow">Allow microphone access in Murmur</string>
+    <string name="unavailable">Field unavailable. Nothing inserted.</string>
+    <string name="listening">Listening</string>
+    <string name="transcribing">Transcribing</string>
+    <string name="start">Start dictation</string>
+    <string name="stop">Stop</string>
+    <string name="cancel">Cancel</string>
+    <string name="stop_dictation">Stop dictation</string>
+    <string name="cancel_transcription">Cancel transcription</string>
+    <string name="silence">No speech detected</string>
+    <string name="failed">Dictation failed. Check the microphone and model.</string>
+    <string name="engine">Speech engine unavailable</string>
 </resources>

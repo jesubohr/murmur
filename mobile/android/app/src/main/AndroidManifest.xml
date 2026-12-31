@@ -12,6 +12,7 @@
       android:label="@string/app_name"
       android:icon="@drawable/murmur"
       android:roundIcon="@drawable/murmur"
+      android:localeConfig="@xml/locales"
       android:allowBackup="false"
       android:theme="@style/AppTheme"
       android:usesCleartextTraffic="${usesCleartextTraffic}"

@@ -4,10 +4,16 @@ Murmur adds a floating icon and a notification shortcut to the keyboard you alre
 
 ## Set up
 
-1. Open Murmur and review how accessibility access works. Open Android Accessibility settings and enable Murmur under installed or downloaded services. You can disable it there at any time.
+1. Choose the app language, history preference, offline speech model and speech language. Review how accessibility access works. Open Android Accessibility settings and enable Murmur under installed or downloaded services. You can disable it there at any time.
 2. Allow microphone access in Murmur. Turn on the floating icon, the notification or both. Allow notifications if you want the notification shortcut.
 3. Place the cursor in a regular text field. Tap a shortcut, speak, then tap Stop. Drag the floating icon to move it. Cancel from the notification to discard a recording. Recordings end automatically after 60 seconds.
 4. Check that your regular keyboard stays selected. If upgrading from the old preview with Murmur selected as your keyboard, choose your usual keyboard once in Android settings.
+
+## Home
+
+Use General to change the model, speech language, shortcuts or app language. System default follows Android, with English as the fallback. English and Spanish are also available in Android app language settings. Select Review setup to repeat the walkthrough.
+
+History displays the last 100 dictations on this device, newest first. Select text to copy it. Turn off Save history to stop saving new text. Clear history removes all saved entries after confirmation. Audio is never stored. A history entry means Murmur sent text to the editor. Android does not confirm that the editor accepted it.
 
 ## How it works
 

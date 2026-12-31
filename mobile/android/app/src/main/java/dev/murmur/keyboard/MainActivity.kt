@@ -6,6 +6,16 @@ import com.facebook.react.defaults.DefaultNewArchitectureEntryPoint.fabricEnable
 import com.facebook.react.defaults.DefaultReactActivityDelegate
 
 class MainActivity : ReactActivity() {
+  override fun onResume() {
+    super.onResume()
+    DictationService.appVisible = true
+  }
+
+  override fun onPause() {
+    DictationService.appVisible = false
+    super.onPause()
+  }
+
 
   /**
    * Returns the name of the main component registered from JavaScript. This is used to schedule

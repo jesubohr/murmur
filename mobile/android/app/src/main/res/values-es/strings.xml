@@ -1,0 +1,22 @@
+<resources>
+    <string name="accessibility_description">Murmur usa el campo activo y la posición del cursor para insertar el dictado al detener la grabación. Conservas tu teclado. Murmur no lee el texto alrededor del cursor.</string>
+    <string name="channel">Dictado</string>
+    <string name="service">Servicio en segundo plano</string>
+    <string name="ready">Murmur está listo</string>
+    <string name="background">Los accesos al dictado siguen disponibles en segundo plano.</string>
+    <string name="changed">Cambió el campo. Dictado cancelado.</string>
+    <string name="moved">Se movió el cursor. Dictado cancelado.</string>
+    <string name="field">Primero toca un campo de texto</string>
+    <string name="allow">Permite el acceso al micrófono en Murmur</string>
+    <string name="unavailable">Campo no disponible. No se insertó texto.</string>
+    <string name="listening">Escuchando</string>
+    <string name="transcribing">Transcribiendo</string>
+    <string name="start">Iniciar dictado</string>
+    <string name="stop">Detener</string>
+    <string name="cancel">Cancelar</string>
+    <string name="stop_dictation">Detener dictado</string>
+    <string name="cancel_transcription">Cancelar transcripción</string>
+    <string name="silence">No se detectó voz</string>
+    <string name="failed">Error de dictado. Revisa el micrófono y el modelo.</string>
+    <string name="engine">Motor de voz no disponible</string>
+</resources>

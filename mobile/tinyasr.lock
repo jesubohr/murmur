@@ -25,3 +25,5 @@
 100644 blob d4dd3a7f6eaea9dea96283702713bf1239bc37ac	src/tinypar.rs
 100644 blob 2acc62ea2a3d7727bbe1dcefd0de54e8db82f739	src/vad.rs
 100644 blob 7a54c7270b1f40f0f43ee1199f187bddc9e7bab5	src/zapformer.rs
+100644 blob 12ade73014b8d33d2b7b12fa23b8e8fd5e9180e0	models/fr-de.tzf.gz
+100644 blob b3c9fc7d8f0270eaeae847dfb85d43e81450308f	models/en-ru-uk.tzf.gz
