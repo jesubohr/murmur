@@ -1,0 +1,10 @@
+node_modules/
+android/.gradle/
+android/.kotlin/
+**/build/
+**/.cxx/
+android/local.properties
+kirinki/
+*.keystore
+node_modules_old/
+tinyasr/

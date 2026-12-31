@@ -1,0 +1,42 @@
+﻿<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Murmur Android interaction study</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font:15px system-ui;color:var(--foreground,#302939)}
+main{max-width:390px;margin:auto}nav,.row,header,footer{display:flex;align-items:center;gap:8px}nav{margin-bottom:12px}button{font:inherit;font-weight:600;cursor:pointer;border:0;border-radius:26px;min-height:48px;padding:0 16px;background:#eeeaf7;color:#413853}nav button{flex:1;font-size:14px}button[aria-pressed=true],.go{background:#503bed;color:white}section{position:relative;overflow:hidden;border-radius:28px;border:1px solid #dad6e2;color:#211f29;background:#fcfbff}header{padding:20px;font-size:13px;font-weight:600}header span,footer span{margin-left:auto}article{height:288px;padding:20px 24px;position:relative}h2{font-size:26px;letter-spacing:-1px;margin:4px 0 16px}p{margin:0;line-height:1.55}mark{background:none;color:#503bed}mark:after{content:'';border-right:2px solid #503bed}
+#float{position:absolute;right:12px;bottom:22px;padding:0;width:56px;height:56px;display:grid;place-items:center;background:#211d30;opacity:.76;box-shadow:0 4px 16px #211d3033}img{width:30px;height:30px}
+#shade{position:absolute;inset:0;background:#211d3088;padding:14px}aside{background:#f6f3ff;border-radius:22px;padding:16px}.row{justify-content:space-between}aside p{margin:10px 0 14px}footer{padding:10px 16px;font-size:13px}footer img{width:22px;height:22px}#ime{background:#eae7f1;padding:4px 8px 16px}#dock{border-radius:30px;padding:6px 8px;background:#201d2b;color:#faf8ff;min-height:62px;display:flex;align-items:center;justify-content:space-around;gap:4px}#dock button{background:transparent;color:#faf8ff;padding:0 10px}#dock .stop{background:#c8afff;color:#201d2b}svg{width:31%;height:38px}small{display:block;text-align:center;margin:10px auto;line-height:1.5}button:hover{filter:brightness(.93)}[hidden]{display:none!important}
+</style>
+<main><nav><button id="bubble" aria-pressed="true">Floating icon</button><button id="notice" aria-pressed="false">Notification</button></nav>
+<section><header>9:41 <span>Notes</span></header>
+<article><h2>Studio visit</h2><p>Meet Ana at the front desk. <mark id="entry"></mark></p>
+<button id="float" aria-label="Start dictation"><img alt="" src="../web/img/icon-32.png"></button></article>
+<div id="ime"><footer><img alt="" src="../web/img/icon-32.png">Murmur<span id="state" aria-live="polite">Ready</span></footer><div id="dock"></div></div>
+<div id="shade" hidden><aside><div class="row"><img alt="" src="../web/img/icon-32.png"><strong>Murmur</strong><span>now</span></div><p>Dictate into Notes</p><button class="go" id="start">Start dictation</button></aside></div>
+</section><small>Interactive concept with sample speech. No microphone access.</small></main>
+<script>
+const el=id=>document.getElementById(id)
+let timer,mode=false
+function ready(notification,done=false){
+ clearInterval(timer);mode=notification
+ el('entry').textContent=done?'Bring the blue samples and the revised floor plan.':''
+ el('shade').hidden=!mode||done;el('float').hidden=mode||done
+ el('bubble').setAttribute('aria-pressed',!mode);el('notice').setAttribute('aria-pressed',mode)
+ el('state').textContent=done?'Inserted':'Ready'
+ el('dock').innerHTML=done?'<button id="reset">Try again</button>':'<button id="talk">Start dictation</button>'
+ if(done)el('reset').onclick=()=>ready(mode);else el('talk').onclick=listen
+}
+function listen(){
+ el('shade').hidden=el('float').hidden=true;el('state').textContent='Listening'
+ el('dock').innerHTML='<button id="cancel">Cancel</button><svg viewBox="0 0 120 40" aria-hidden="true"></svg><code id="time">0:00</code><button class="stop" id="stop">Stop</button>'
+ let t=0
+ function draw(){
+ el('time').textContent=Math.floor(t/600)+':'+String(Math.floor(t/10)%60).padStart(2,'0')
+ el('dock').querySelector('svg').innerHTML=Array.from({length:11},(_,i)=>'<path fill="none" stroke="#c8afff" stroke-width="1" d="M0 20 Q22 20 34 '+(20+(i-5)*Math.sin(t*.3)*3)+' T65 20 Q78 '+(20+(i-5)*5)+' 94 20 T120 20"/>').join('');t++
+ }
+ draw();timer=setInterval(draw,100)
+ el('cancel').onclick=()=>ready(mode)
+ el('stop').onclick=()=>{clearInterval(timer);el('state').textContent='Transcribing';el('dock').innerHTML='<button id="cancel">Cancel</button>';el('cancel').onclick=()=>ready(mode);timer=setTimeout(()=>ready(mode,true),850)}
+}
+el('float').onclick=el('start').onclick=listen
+el('bubble').onclick=()=>ready(false);el('notice').onclick=()=>ready(true);ready(false)
+</script></html>

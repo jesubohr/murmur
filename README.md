@@ -4,7 +4,7 @@
 
 <p align="center">
   <strong>You speak. Murmur types.</strong><br>
-  Private voice typing for Windows that runs on your computer.
+  Private desktop voice typing that runs on your computer.
 </p>
 
 <p align="center">

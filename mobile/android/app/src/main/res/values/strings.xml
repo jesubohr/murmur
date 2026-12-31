@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">Murmur</string>
+    <string name="accessibility_description">Murmur uses the active text field and cursor position to insert your offline dictation when you tap Stop. Your current keyboard stays selected. Murmur does not read the text around your cursor.</string>
+</resources>

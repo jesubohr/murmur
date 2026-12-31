@@ -1,0 +1,1 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"><instrumentation android:name=".SpeechCheck" android:targetPackage="dev.murmur.keyboard"/></manifest>
