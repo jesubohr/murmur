@@ -1,0 +1,8 @@
+fonttools==4.69.1
+glcontext==3.3.0
+moderngl==5.13.0
+numpy==2.4.6
+pillow==13.0.0
+pybind11==3.1.0
+scipy==1.17.1
+skia-python==144.1
